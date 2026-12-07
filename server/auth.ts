@@ -4,13 +4,13 @@ import {
   resolveEffectivePermissions,
   type Permission,
   type Role,
-} from "../src/modules/auth/permissions";
+} from "../src/modules/auth/permissions.js";
 import {
   createAuthedSupabaseClient,
   createPublicSupabaseClient,
   createServerSupabaseClient,
   getSupabaseConfig,
-} from "./supabase";
+} from "./supabase.js";
 
 export interface AuthenticatedRequest extends Request {
   authUser?: {

@@ -4,14 +4,14 @@ import {
   requirePermission,
   resolveAuthFromRequest,
   type AuthenticatedRequest,
-} from "../auth";
-import { staffOrderStatusUpdateSchema, staffProfileSelfUpdateSchema } from "../schemas";
-import { createServerSupabaseClient, getSupabaseConfig } from "../supabase";
+} from "../auth.js";
+import { staffOrderStatusUpdateSchema, staffProfileSelfUpdateSchema } from "../schemas.js";
+import { createServerSupabaseClient, getSupabaseConfig } from "../supabase.js";
 import {
   assertRoleOrderTransition,
   type FulfillmentType,
   type OrderStatus,
-} from "../../src/modules/orders/state-machine";
+} from "../../src/modules/orders/state-machine.js";
 
 export const staffRouter = Router();
 

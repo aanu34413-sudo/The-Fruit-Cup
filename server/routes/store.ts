@@ -1,14 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Router } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { resolveAuthFromRequest } from "../auth";
-import { checkoutSchema, quoteSchema, reviewCreateSchema } from "../schemas";
+import { resolveAuthFromRequest } from "../auth.js";
+import { checkoutSchema, quoteSchema, reviewCreateSchema } from "../schemas.js";
 import {
   createAuthedSupabaseClient,
   createPublicSupabaseClient,
   createServerSupabaseClient,
   getSupabaseConfig,
-} from "../supabase";
+} from "../supabase.js";
 
 export const storeRouter = Router();
 

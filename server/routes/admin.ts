@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { Router } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { mapRoleKeysToAppRole, requirePermission, type AuthenticatedRequest } from "../auth";
+import { mapRoleKeysToAppRole, requirePermission, type AuthenticatedRequest } from "../auth.js";
 import {
   adminAssignDeliverySchema,
   adminStaffAssignSchema,
@@ -18,17 +18,17 @@ import {
   productUpdateSchema,
   storeSettingsSchema,
   variantSchema,
-} from "../schemas";
-import { createServerSupabaseClient, getSupabaseConfig } from "../supabase";
+} from "../schemas.js";
+import { createServerSupabaseClient, getSupabaseConfig } from "../supabase.js";
 import {
   assertEffectivePermission,
   getRoleDefaultPermissions,
-} from "../../src/modules/auth/permissions";
+} from "../../src/modules/auth/permissions.js";
 import {
   assertOrderTransition,
   type FulfillmentType,
   type OrderStatus,
-} from "../../src/modules/orders/state-machine";
+} from "../../src/modules/orders/state-machine.js";
 
 export const adminRouter = Router();
 

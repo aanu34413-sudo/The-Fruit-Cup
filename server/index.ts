@@ -4,11 +4,11 @@ import { fileURLToPath } from "node:url";
 import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import { ZodError } from "zod";
-import { resolveAuthFromRequest } from "./auth";
-import { getSupabaseConfig } from "./supabase";
-import { storeRouter } from "./routes/store";
-import { adminRouter } from "./routes/admin";
-import { staffRouter } from "./routes/staff";
+import { resolveAuthFromRequest } from "./auth.js";
+import { getSupabaseConfig } from "./supabase.js";
+import { storeRouter } from "./routes/store.js";
+import { adminRouter } from "./routes/admin.js";
+import { staffRouter } from "./routes/staff.js";
 
 if (existsSync(".env")) {
   process.loadEnvFile(".env");

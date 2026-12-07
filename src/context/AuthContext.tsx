@@ -37,12 +37,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(Boolean(supabase));
   const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
 
-  const loadRoleForToken = useCallback(async (token: string | null) => {
+  const loadRoleForToken = useCallback(async (token: string | null): Promise<boolean> => {
     if (!token) {
       setUser(null);
       setAccessToken(null);
       setLoading(false);
-      return;
+      return false;
     }
 
     setAccessToken(token);
@@ -53,11 +53,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (res.ok) {
         const data = (await res.json()) as { user: AuthUser | null };
         setUser(data.user);
+        return Boolean(data.user);
       } else {
         setUser(null);
+        return false;
       }
     } catch {
       setUser(null);
+      return false;
     } finally {
       setLoading(false);
     }
@@ -89,7 +92,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password,
     });
     if (error) throw new Error(error.message);
-    await loadRoleForToken(data.session?.access_token ?? null);
+    const loaded = await loadRoleForToken(data.session?.access_token ?? null);
+    if (!loaded) {
+      throw new Error("Signed in to Supabase, but failed to load your profile/role from /api/auth/me.");
+    }
   }
 
   async function sendMagicLink(email: string, redirectPath = "/admin") {
