@@ -1,0 +1,370 @@
+# Fruit Parfait Shop — Design System & Experience Blueprint
+
+> **Purpose:** Primary visual and UI/UX reference for an e-commerce website selling fresh fruit parfaits, customizable cups, bundles, and event orders.
+>
+> **Reference supplied:** `fruit.jpg`, a pastel, scrapbook-style infographic titled “How to Start a Fruits Parfait Business.” It is a business guide, not a website screenshot. This document adapts its brand cues into a usable online shop; it does not claim to observe actual web navigation or interactions.
+
+## Evidence and confidence labels
+
+- **Visible in reference:** directly apparent in the supplied infographic.
+- **Estimated:** approximate values inferred by visual inspection; not extracted from source design tokens.
+- **Recommended:** a design decision for the e-commerce experience.
+- **Inferred:** a likely customer need or interaction based on the business brief; not visible in the reference.
+
+Unless marked as visible, all color codes, sizes, spacing, breakpoints, timings, and component dimensions below are **estimates or recommendations**, not exact measurements from the image.
+
+## 1. Design philosophy and visual direction
+
+### Brand promise
+
+Make ordering a fresh, joyful treat feel simple, personal, and trustworthy. The site should communicate fruit-forward freshness and handmade care while keeping menu choice, customization, and delivery information easy to understand.
+
+### Visual direction: “Sunny handmade market”
+
+Adapt the reference’s warm cream paper, berry-pink accents, fruit photography, friendly handwritten details, and small decorative marks into a cleaner storefront. Use the cozy, personal feel in brand moments; use a clearer, more restrained layout for shopping tasks.
+
+**Keep from the reference:**
+
+- Warm, creamy backgrounds rather than stark white.
+- Strawberry/berry pink and coral accents.
+- Rich, appetizing fruit and parfait imagery.
+- A personal maker-led voice and small hand-drawn heart/flower/leaf details.
+- Softly rounded cards and fine, warm borders.
+- A cheerful, giftable, locally made feeling.
+
+**Adapt for the shop:**
+
+- Replace the dense multi-panel infographic layout with generous whitespace and clear page sections.
+- Reserve decorative script for short brand statements; use highly readable type for prices, ingredients, and controls.
+- Use real product photography as the primary visual content; use illustrations as supporting decoration.
+- Use one main action per section and make ordering states clear.
+- Ensure the design stays legible and usable on phones.
+
+**Avoid:** overly crowded scrapbook collages, script body copy, low-contrast pink text, excessive hearts/flowers, tiny controls, and lifestyle decoration that competes with the food.
+
+## 2. Reference analysis: visible, estimated, inferred
+
+| Topic | Visible in `fruit.jpg` | Estimated or inferred for the website |
+|---|---|---|
+| Identity | Warm, handmade, cheerful food-business aesthetic; a named owner-led brand | E-commerce brand should preserve warmth while appearing more organized and premium |
+| Palette | Cream/paper base, dusty pink and coral, deep brown text, fresh fruit colors, small leafy greens | HEX values below are approximations; functional colors are recommended |
+| Typography | Bold condensed/rounded uppercase headings, flowing handwritten script, readable compact sans/serif text | Web font families and scale below are suggestions; exact source fonts are unknown |
+| Layout | Centered poster composition; numbered steps in a 3-column grid; framed cards; supporting photo cutouts | Website section order and responsive behavior are design recommendations |
+| Images | Large parfait hero photo and smaller ingredient, preparation, packaging, phone and workspace photos | Website image ratios and treatment are proposed for common storefront content |
+| Shapes | Rounded rectangle panels, circles, heart/flower doodles, thin pink outlines, paper-note styling | Web components should use a simpler radius/border system and avoid faux paper texture behind all content |
+| Depth | Layered paper-note effect, soft shadows under some photography and objects | Shadow and hover treatment below are estimated implementation targets |
+| Interactions | None can be confirmed from this static image | Menu, cart, customization, validation, hover, and responsive behavior are inferred/recommended |
+| Accessibility | No interactive controls or focus states are represented | All accessibility rules below are recommendations for the website |
+
+## 3. Complete color palette
+
+The estimates below are chosen to reproduce the reference’s warm character in a web interface. Validate final values against real product photography and text contrast before implementation.
+
+| Token | HEX | Recommended use |
+|---|---|---|
+| `cream-50` | `#FFF9F4` | Main page background; warm, bright canvas |
+| `cream-100` | `#F8EEE7` | Alternating section backgrounds, soft panels |
+| `paper` | `#FFFDFB` | Product cards and form surfaces |
+| `rose-100` | `#F7D9D6` | Light decorative panels, selected surfaces |
+| `rose-300` | `#EAA39E` | Secondary accents, illustrations, tags |
+| `coral-500` | `#D96F73` | Small highlights, seasonal accents |
+| `berry-700` | `#A83F55` | Primary brand color, main CTA, links and focus accents |
+| `berry-800` | `#853447` | Hover/pressed state for berry controls; deeper emphasis |
+| `cocoa-900` | `#392A28` | Main text and headings |
+| `cocoa-700` | `#665653` | Secondary text and captions |
+| `line-warm` | `#E8D6CE` | Borders and dividers |
+| `leaf-700` | `#55734F` | Freshness cues, ingredient details, occasional accent |
+| `mango-400` | `#F0C36B` | Mango/seasonal flavor accent and small graphic details |
+| `success` | `#356B46` | Successful cart/update feedback; verify contrast |
+| `error` | `#A52F3B` | Form and availability errors; use with text/icon, not color alone |
+
+### Color balance (recommended estimate)
+
+- 60–70% warm cream / paper surfaces.
+- 20–25% product photography and natural ingredient colors.
+- 8–12% berry/coral interaction accents.
+- Up to 5% leaf/mango decorative or flavor accents.
+
+Use berry for primary actions, not large expanses of body text. Avoid light pink for small text. Pair functional text with cocoa or a sufficiently dark berry tone.
+
+## 4. Typography system
+
+Exact fonts in the reference are unknown. Its visual mix appears to combine expressive handwritten lettering, bold display headings, and compact supporting text.
+
+### Recommended web pairing
+
+- **Display / editorial headings:** a warm, legible serif such as `Fraunces`, `DM Serif Display`, or a comparable available serif. Use for short statements and section titles, not dense product information.
+- **Body / UI:** a clean sans serif such as `DM Sans`, `Nunito Sans`, or a comparable available sans. Use for navigation, buttons, prices, ingredients, forms, and help text.
+- **Optional brand accent:** a restrained handwritten face such as `Caveat` for a brief note, slogan, or seasonal annotation only. Do not use it for navigation or essential instructions.
+
+### Type scale (estimated recommendation)
+
+| Role | Desktop estimate | Mobile estimate | Weight / line height |
+|---|---:|---:|---|
+| Hero headline | 48–60 px | 36–44 px | Serif 600–700; 1.0–1.1 |
+| Page title | 38–46 px | 30–36 px | Serif 600; 1.1 |
+| Section title | 28–34 px | 24–30 px | Serif 600; 1.15 |
+| Product title | 18–22 px | 17–20 px | Sans 600–700; 1.25 |
+| Body | 16–18 px | 16–18 px | Sans 400; 1.45–1.6 |
+| Small labels | 12–14 px | 12–14 px | Sans 600; 1.3; use sparingly |
+| Price | 17–20 px | 17–20 px | Sans 700; 1.2 |
+
+Use sentence case for most interface text. All-caps may be used for short eyebrow labels with added letter spacing, but not for long headings or instructions.
+
+## 5. Spacing and layout system
+
+These values are **recommended estimates**, not measurements from the poster.
+
+### Spacing scale
+
+Use a consistent 4 px base rhythm: `4, 8, 12, 16, 24, 32, 48, 64, 80, 96 px`.
+
+- Compact control internals: 8–12 px.
+- Card padding: 16–24 px.
+- Section vertical spacing: 56–88 px desktop; 40–64 px mobile.
+- Text-to-control gap: 12–20 px.
+- Image-to-copy gap in split sections: 32–56 px.
+
+### Layout
+
+- Center page content in a max-width container of approximately **1200–1280 px** (estimated).
+- Desktop outer gutters: approximately **48–72 px**; tablet **28–40 px**; mobile **16–22 px**.
+- Use a 12-column desktop grid with 20–28 px gutters (estimated). Product collections can use 4 columns on wide desktop, 3 on laptop, 2 on mobile.
+- Keep text measures comfortable: aim for 55–75 characters per line for body copy.
+- Let key product imagery have generous space; avoid packing every section into framed cards.
+- Align content to a stable left edge, using centered alignment only for short hero copy or simple transition sections.
+
+## 6. Page structure and section layouts
+
+### Homepage (recommended)
+
+1. **Announcement strip:** concise delivery/pickup message or seasonal availability. One line on desktop; allow two lines on narrow screens.
+2. **Header:** brand wordmark, primary links, account/help if needed, cart with item count.
+3. **Hero:** clear promise, one-sentence support, primary “Explore the menu” action, secondary pickup/delivery cue, large appetizing product image. Use text and image in a balanced two-column layout on desktop; stack on mobile.
+4. **Popular parfaits:** 3–4 best-selling product cards with image, name, short flavor summary, price, and quick view/add action.
+5. **Build your own:** explain the customization sequence with a clear starting action; do not require customers to understand all options before entering.
+6. **Freshness / ingredient story:** short proof points such as fruit prepared fresh, ingredient sourcing, or made-to-order details—only state claims that the business can support.
+7. **Bundles and celebrations:** gift packs, family packs, party trays; present serving size and ordering lead time clearly.
+8. **Customer notes / social proof:** short, authentic reviews or customer photos with permission.
+9. **Pickup and delivery:** service area, times, cutoff rules, and location details presented plainly.
+10. **Footer:** menu, contact, allergen/ingredient information, policies, social links, and business details.
+
+### Collection/menu page
+
+- Page title plus a short intro.
+- Category filters such as Signature, Build Your Own, Party Packs, Seasonal.
+- Optional sort control only if the catalog is large enough to benefit.
+- Product grid with consistent cards and image ratios.
+- Clear sold-out and seasonal availability states.
+- Mobile filters open in a sheet or simple expandable panel; do not permanently consume the product grid width.
+
+### Product detail page
+
+- Desktop: image gallery beside product information; mobile: swipeable gallery followed by title, price, options and add-to-cart control.
+- Show ingredient list and dietary/allergen notes in visible, readable text.
+- Customization options should be grouped and labelled; explain any price changes before add-to-cart.
+- State size/serving count and storage/use guidance where relevant.
+- Keep the add-to-cart action easy to find, with clear selected options and validation messages.
+
+### Cart and checkout
+
+- Cart can be a side panel or dedicated page, but it must expose editable quantity/options and itemized price clearly.
+- Display pickup/delivery choice and timing at the appropriate step.
+- Show fees, taxes, and total before final confirmation.
+- Preserve cart selections when customers return to the menu.
+- Keep checkout calm and functional; decorative branding should not interfere with form completion.
+
+## 7. Navigation and header design
+
+### Desktop (recommended)
+
+- A slim announcement bar above the main header; optional dismiss control if promotional.
+- Main header with logo at left, 3–5 primary links centered or adjacent, cart action at right.
+- Suggested links: **Menu**, **Build your own**, **Party packs**, **Our story**. Put contact and policies in the footer unless they are essential to local ordering.
+- Use a light paper/cream background, thin warm divider, and generous horizontal padding.
+- Keep header sticky only if testing shows it helps; if sticky, keep its total height restrained and ensure it does not obscure anchored content.
+
+### Menus and state
+
+- Dropdowns should open on click/tap and keyboard focus, not hover alone.
+- Provide a visible focus state and clear active link state.
+- Cart icon must have an accessible name and visible item count when non-empty.
+- Do not rely on decorative script or icon-only controls for meaning.
+
+## 8. Product cards and display system
+
+- Use a consistent image aspect ratio around **4:3 or 1:1** (estimated); choose one system for the catalog.
+- For transparent cups or layered bowls, use a pale warm background with soft natural shadows and consistent camera angle.
+- Keep product names, short ingredient summary, price, and action in a predictable order.
+- Product cards may have a 12–18 px radius (estimated) and a 1 px warm border. Avoid heavy shadows at rest.
+- Keep “New,” “Seasonal,” or “Popular” badges short, positioned consistently, and distinct from availability messages.
+- If quick-add exists, use it only where no required customization is skipped. Products requiring choices should open the product detail/customizer instead.
+- Provide explicit sold-out, unavailable, and seasonal states; do not communicate availability through color alone.
+- Use real photos where possible. If a photo is unavailable, use a consistent neutral placeholder rather than unrelated imagery.
+
+## 9. Buttons, badges, icons, and UI components
+
+### Buttons (recommended estimates)
+
+- Primary: berry fill, white label, rounded pill or 12–16 px corner radius; height around **48–52 px**.
+- Hover/focus: darker berry surface or subtle outline plus a small luminance/position change; preserve contrast.
+- Pressed: deeper berry, no dramatic scale movement.
+- Secondary: paper/cream surface, berry text and 1 px berry or warm border.
+- Tertiary: text link with underline on hover/focus.
+- Use action labels that say what happens: “Add to bag,” “Choose your parfait,” “View party packs.”
+- Disabled actions need a clear disabled appearance and explanation when appropriate.
+
+### Form controls
+
+- Minimum practical target size around **44 × 44 px** (recommended).
+- Clearly label flavor, size, fruit, crunch, and topping selectors.
+- Show selected state using shape/border/checkmark as well as color.
+- Include inline error text adjacent to the relevant control.
+
+### Badges and icons
+
+- Use simple rounded labels for categories and availability.
+- Prefer one consistent, accessible line-icon family with a soft stroke; pair important icons with text.
+- Avoid emoji as the only UI icon or as the main brand mark.
+- Decorative hearts/flowers from the reference may be used in nonessential brand accents only; mark them decorative for assistive technology.
+
+### Cards and dividers
+
+- Use paper-white surfaces over a warm background.
+- Borders should be fine and warm; use dividers where they clarify grouping, not as a grid around every content block.
+- Keep corner radii consistent: small controls 8–12 px, cards 14–18 px, larger image panels 18–24 px (all estimated).
+
+## 10. Backgrounds, gradients, shadows, glass effects, and depth
+
+- Default background: flat warm cream. The reference’s paper-like texture is visible in the poster; on the website, keep the main canvas mostly clean to preserve text clarity and avoid visual noise.
+- Optional subtle blush wash behind hero photography or seasonal sections. Gradients should be very low contrast and never reduce text legibility.
+- Use soft natural image shadows and a restrained card shadow only for floating surfaces, such as a cart drawer.
+- Estimated shadow treatment: broad, low-opacity warm brown shadow; avoid sharp dark outlines or neon glow.
+- No glassmorphism is visible in the reference and it is not recommended for the main storefront. Transparent overlays may be used only for a modal scrim or legible image caption.
+- Create depth through overlapping fruit photography, soft background shapes and small illustrated accents—not multiple stacked UI shadows.
+
+## 11. Animation and interaction specifications
+
+No motion can be verified from a static infographic. These are **recommended inferred behaviors**.
+
+- Use short transitions, approximately **160–240 ms** (estimated), with calm easing.
+- Product image hover: optional slight scale or secondary image reveal on pointer-capable devices; disable or simplify on touch.
+- Button feedback: color transition and subtle pressed state; do not shift layout.
+- Add-to-cart: clear confirmation in a small toast or cart panel, announce the update to screen readers, and keep the customer’s context.
+- Customizer: reflect selections immediately, show price changes and validation inline, preserve chosen values when navigating back.
+- Navigation drawer/cart: animate opacity and a small horizontal movement; include a visible close control and return focus to the trigger when dismissed.
+- Avoid auto-playing carousels, parallax that distracts from products, scroll hijacking, flashing, or essential information conveyed only through animation.
+- Respect `prefers-reduced-motion`; offer functionally equivalent reduced-motion states.
+
+## 12. Responsive rules and breakpoints
+
+Breakpoints are **recommended estimates**; adjust to content and tested devices rather than treating these values as exact.
+
+- Small mobile: `≤ 480 px`.
+- Large mobile / small tablet: `481–767 px`.
+- Tablet: `768–1023 px`.
+- Desktop: `1024–1279 px`.
+- Wide desktop: `≥ 1280 px`.
+
+### Responsive behavior
+
+- Desktop hero: two columns; stack image after text or use a balanced visual stack on mobile.
+- Product grid: 4 columns wide desktop, 3 on compact desktop/tablet landscape, 2 on mobile; one column only for narrow layouts or long-form product detail.
+- Reduce section spacing and heading sizes gradually; avoid shrinking body text below 16 px where practical.
+- Ensure images crop around the product, not the garnish or empty background.
+- Let announcement text wrap cleanly; avoid clipped horizontally scrolling navigation.
+- Test at intermediate widths, not only named breakpoints.
+
+## 13. Mobile-specific UI/UX behavior
+
+- Compact header with accessible menu button, visible brand, and cart action.
+- Menu drawer should be easy to dismiss, keep focus contained while open, and return focus when closed.
+- Avoid hover-dependent affordances; all product actions must work by tap.
+- Product customization options should be stacked, with clear labels and adequate tap spacing.
+- Keep price and primary action visible near the product details; a sticky bottom add button may be considered only if it does not cover content or controls.
+- Use a cart page or bottom sheet that leaves clear space for device safe areas and keyboard.
+- Do not rely on tiny image text or text baked into photos.
+- Make pickup/delivery details available before the final order step.
+
+## 14. Image and asset guidelines
+
+### Photography direction
+
+- Prioritize natural, bright-but-soft light, realistic fruit colors, visible layers, texture, and clean serving vessels.
+- Use close detail for individual products; wider lifestyle images for gatherings, preparation, and brand story.
+- Keep a consistent background family: warm cream, pale stone, light wood, or a simple serving setting.
+- Show varied products and portion sizes honestly; avoid garnish or retouching that misrepresents the actual order.
+- Include practical alt text describing product and meaningful detail, e.g., “Strawberry and blueberry parfait with granola in a clear cup.” Avoid repeating nearby marketing copy.
+
+### Asset system
+
+- Prepare responsive image variants and use modern compressed formats where supported.
+- Use consistent crops and safe areas so the product remains visible at different widths.
+- Keep logo, product images, decorative illustrations, and UI icons as separate assets.
+- Use SVG for simple brand marks and decorative line art; use raster photography for food.
+- Any customer or staff photos require permission and should be treated respectfully.
+
+## 15. Accessibility and usability guidelines
+
+- Meet WCAG 2.2 AA as a design target, including text contrast and visible focus indicators.
+- Ensure keyboard access to navigation, product controls, dialogs, cart, and checkout.
+- Use semantic headings in logical order and descriptive control labels.
+- Maintain visible focus styling with sufficient contrast; do not remove browser focus without an equivalent.
+- Provide text labels for icons and announce cart updates, errors, and availability changes to assistive technology.
+- Use color plus text, icon, or pattern to communicate selection, errors, and product status.
+- Support zoom and text resizing without clipping or losing actions.
+- Respect reduced motion and avoid time-sensitive interaction without an extension or pause option.
+- Present ingredient, allergen, and dietary information in plain language. Do not imply allergy safety or health benefits unless substantiated by the business.
+- Keep forms short, explain required fields, and preserve entered information after validation errors.
+
+## 16. Frontend implementation recommendations
+
+These are design-system implementation notes, not code or a coding prompt.
+
+- Define palette, typography, spacing, radii, shadows, and motion as named design tokens before page-specific styling.
+- Build reusable UI patterns for announcement bar, header, product card, price, badge, option selector, quantity control, cart feedback, form field, and modal/drawer.
+- Keep content and product data separate from presentation so seasonal items and availability can change without redesigning components.
+- Use responsive image delivery, lazy loading for below-the-fold photography, and explicit image dimensions to reduce layout shifts.
+- Use semantic HTML and accessible component patterns for menus, dialogs, forms, and live updates.
+- Ensure loading, empty, unavailable, error, success, and keyboard-focus states are designed alongside default states.
+- Keep checkout legible and predictable; avoid unnecessary motion or decorative backgrounds in payment and address steps.
+- Verify real performance and accessibility in the chosen implementation environment; do not infer successful behavior from static mockups.
+
+## 17. Design quality checklist
+
+### Brand and visuals
+- [ ] Warm handmade character comes through without a crowded scrapbook layout.
+- [ ] Food photography is consistent, appetizing, and representative of actual products.
+- [ ] Cream, berry, coral, leaf, and mango accents are used with clear roles.
+- [ ] Decorative handwritten type is limited to nonessential short copy.
+- [ ] Product and interface text remains readable at phone size.
+
+### Shopping experience
+- [ ] Menu, customization, party packs, and pickup/delivery are easy to find.
+- [ ] Customers can compare flavor, ingredients, size, price, and availability.
+- [ ] Required choices and any price changes are visible before add-to-cart.
+- [ ] Cart and checkout clearly show selections, fees, timing, and total.
+- [ ] Empty, sold-out, seasonal, error, and success states are designed.
+
+### Accessibility and responsive behavior
+- [ ] Keyboard navigation and visible focus work on all interactive elements.
+- [ ] Contrast has been checked for text, controls, focus, and disabled states.
+- [ ] Controls have clear labels and practical touch targets.
+- [ ] Reduced-motion preference is respected.
+- [ ] Layout has been checked on narrow mobile, tablet, laptop, and wide desktop.
+- [ ] Zoom and text scaling do not hide essential content or actions.
+
+## 18. Implementation priorities
+
+1. **Order clarity:** establish menu categories, product details, customization, pickup/delivery, and cart flow.
+2. **Trust and content accuracy:** confirm real product names, prices, ingredients, allergens, availability, lead times, and service areas.
+3. **Core visual system:** apply cream/berry palette, type pairing, spacing, card treatment, and brand mark consistently.
+4. **Product imagery:** create a consistent photo set with accurate serving sizes and clear crops.
+5. **Reusable UI states:** design controls and feedback for selections, cart updates, errors, sold-out items, and loading.
+6. **Mobile refinement:** prioritize menu discovery, option selection, and cart access at phone widths.
+7. **Motion and decoration:** add subtle feedback and brand flourishes after core usability is established.
+8. **Quality checks:** validate contrast, keyboard use, screen reader announcements, responsive layouts, and reduced-motion behavior.
+
+## Final design summary
+
+Create a **warm, modern fruit-parfait storefront** inspired by the supplied infographic’s creamy paper palette, berry pink, personal handwritten details, rounded framing, and joyful food photography. Translate those cues into a calm, spacious shopping experience with readable typography, clear product choices, true-to-life photos, and gentle purposeful feedback. The infographic supplies the brand mood; all e-commerce layouts and interaction behaviors in this document are recommendations designed for the parfait business.

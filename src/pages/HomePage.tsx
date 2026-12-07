@@ -1,0 +1,618 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { CalendarHeart, Gift, Heart, Leaf, MapPin, Search, ShoppingBag, Sparkles, Utensils } from "lucide-react";
+import { CONFIRMED_CATEGORIES, PHASE1_PLACEHOLDER_ITEMS } from "@/modules/catalog/placeholders";
+import { useCart } from "@/context/CartContext";
+import { useProductLikes } from "@/hooks/useProductLikes";
+import { formatPaise } from "@/utils/currency";
+
+interface PublicVariant {
+  id: string;
+  sku: string;
+  label: string;
+  unit_type: string;
+  price_paise: number;
+  is_active: boolean;
+  inStock?: boolean;
+  inventory?: Array<{ stock_qty: number; is_available: boolean }>;
+}
+
+interface PublicOffer {
+  id: string;
+  code: string;
+  title: string;
+  description: string | null;
+  discount_type: "PERCENT" | "FLAT_PAISE";
+  discount_value: number;
+  min_subtotal_paise: number;
+}
+
+function getMinActivePricePaise(product: PublicProduct): number {
+  const activePrices = (product.variants ?? [])
+    .filter((v) => v.is_active)
+    .map((v) => v.price_paise);
+  return activePrices.length > 0 ? Math.min(...activePrices) : 0;
+}
+
+interface PublicProduct {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  image_url: string | null;
+  ingredients_text: string | null;
+  is_seasonal: boolean;
+  is_party_eligible: boolean;
+  category: { id: string; slug: string; name: string };
+  variants: PublicVariant[];
+}
+
+interface PublicCategory {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export function HomePage() {
+  const { addItem } = useCart();
+  const { likedIds, toggleLike } = useProductLikes();
+  const [loading, setLoading] = useState(true);
+  const [databaseConnected, setDatabaseConnected] = useState(false);
+  const [categories, setCategories] = useState<PublicCategory[]>([]);
+  const [products, setProducts] = useState<PublicProduct[]>([]);
+  const [offers, setOffers] = useState<PublicOffer[]>([]);
+  const [city, setCity] = useState<string | null>(null);
+  const [catalogError, setCatalogError] = useState(false);
+
+  const [query, setQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [seasonalOnly, setSeasonalOnly] = useState(false);
+  const [partyOnly, setPartyOnly] = useState(false);
+  const [likedOnly, setLikedOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<"featured" | "price_asc" | "price_desc">("featured");
+  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
+  const [statusMessage, setStatusMessage] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/store/catalog")
+      .then((r) => {
+        if (!r.ok) throw new Error("Failed to load catalog");
+        return r.json();
+      })
+      .then((data: {
+        databaseConnected?: boolean;
+        categories?: PublicCategory[];
+        products?: PublicProduct[];
+        offers?: PublicOffer[];
+        settings?: { city?: string | null } | null;
+      }) => {
+        if (cancelled) return;
+        setCatalogError(false);
+        setDatabaseConnected(Boolean(data.databaseConnected));
+        setCategories(data.categories ?? []);
+        setProducts(data.products ?? []);
+        setOffers(data.offers ?? []);
+        setCity(data.settings?.city ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setDatabaseConnected(false);
+          setCatalogError(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filteredProducts = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = products.filter((p) => {
+      if (selectedCategory !== "all" && p.category?.slug !== selectedCategory) return false;
+      if (seasonalOnly && !p.is_seasonal) return false;
+      if (partyOnly && !p.is_party_eligible) return false;
+      if (likedOnly && !likedIds.has(p.id)) return false;
+      if (q) {
+        const hay = `${p.name} ${p.description ?? ""} ${p.ingredients_text ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (sortBy === "price_asc") {
+      return [...list].sort((a, b) => getMinActivePricePaise(a) - getMinActivePricePaise(b));
+    }
+    if (sortBy === "price_desc") {
+      return [...list].sort((a, b) => getMinActivePricePaise(b) - getMinActivePricePaise(a));
+    }
+    return list;
+  }, [products, query, selectedCategory, seasonalOnly, partyOnly, likedOnly, likedIds, sortBy]);
+
+  async function handleSaveWishlist(product: PublicProduct) {
+    const msg = await toggleLike(product.id, product.name);
+    setStatusMessage(msg);
+  }
+
+  const showLiveCatalog = databaseConnected && products.length > 0;
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+      {/* Hero */}
+      <section
+        aria-labelledby="hero-heading"
+        className="grid items-center gap-8 rounded-[var(--radius-lg)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-6 sm:p-10 lg:grid-cols-12"
+      >
+        <div className="space-y-5 lg:col-span-7">
+          <span className="inline-flex items-center gap-2 rounded-full bg-[var(--surface-tint-green)] px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--brand-green-900)]">
+            <Leaf className="h-3.5 w-3.5" aria-hidden="true" />
+            The Fruit Cup &bull; Online &amp; Local Shop Ordering
+          </span>
+
+          <h1
+            id="hero-heading"
+            className="font-serif text-3xl font-bold tracking-tight text-[var(--brand-green-900)] sm:text-5xl"
+          >
+            Fresh fruit cups, dry fruits, parfaits &amp; drinks — crafted for easy browsing.
+          </h1>
+
+          <p className="max-w-2xl text-base text-[var(--ink-secondary)] sm:text-lg">
+            Browse categories, check verified options and availability, add gift notes or party-size
+            packs, and choose pickup or local delivery{city ? ` around ${city}` : ""}.
+          </p>
+
+          <div className="flex flex-wrap gap-3 pt-1">
+            <a
+              href="#browse-menu"
+              className="inline-flex min-h-12 items-center justify-center rounded-full bg-[var(--brand-green-700)] px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--brand-green-800)]"
+            >
+              Browse menu
+            </a>
+            <Link
+              to="/admin"
+              className="inline-flex min-h-12 items-center justify-center rounded-full border border-[var(--brand-green-700)] bg-[var(--surface-canvas)] px-6 py-3 text-sm font-semibold text-[var(--brand-green-900)] hover:bg-[var(--surface-tint-green)]"
+            >
+              Admin Login &amp; Dashboard
+            </Link>
+          </div>
+        </div>
+
+        <div className="flex flex-col items-center justify-center rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] p-6 text-center lg:col-span-5">
+          <img
+            src="/images/fruit-cup-logo.png"
+            alt="The Fruit Cup official logo badge"
+            width={260}
+            height={260}
+            className="h-52 w-52 rounded-full border-4 border-white bg-white object-contain shadow-sm sm:h-64 sm:w-64"
+          />
+        </div>
+      </section>
+
+      {/* Catalog */}
+      <section id="browse-menu" aria-labelledby="menu-heading" className="mt-12 space-y-6">
+        <div aria-live="polite" className="sr-only">
+          {statusMessage}
+        </div>
+
+        {statusMessage && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--brand-green-200)] bg-[var(--status-success-bg)] px-4 py-2.5 text-sm font-medium text-[var(--status-success-fg)]">
+            <span>{statusMessage}</span>
+            <Link to="/cart" className="font-bold underline">
+              View Bag
+            </Link>
+          </div>
+        )}
+
+        {catalogError && (
+          <div
+            role="alert"
+            className="rounded-[var(--radius-sm)] border border-[var(--status-danger-fg)]/30 bg-[var(--status-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--status-danger-fg)]"
+          >
+            Unable to reach the store catalog API right now. Please refresh in a moment.
+          </div>
+        )}
+
+        {offers.length > 0 && (
+          <div
+            aria-label="Active offers"
+            className="rounded-[var(--radius-md)] border border-[var(--fruit-mango)]/40 bg-[var(--fruit-mango-bg)] p-4"
+          >
+            <p className="text-xs font-bold uppercase tracking-wide text-[var(--status-warning-fg)]">
+              Active Offers (Apply code at Checkout)
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {offers.map((offer) => (
+                <div
+                  key={offer.id}
+                  className="rounded-[var(--radius-sm)] border border-[var(--fruit-mango)]/40 bg-[var(--surface-card)] px-3 py-2 text-xs"
+                >
+                  <span className="font-bold text-[var(--brand-green-900)]">{offer.code}</span>
+                  {" — "}
+                  <span>
+                    {offer.discount_type === "PERCENT"
+                      ? `${offer.discount_value}% off`
+                      : `${formatPaise(offer.discount_value)} off`}
+                    {offer.min_subtotal_paise > 0
+                      ? ` on orders ${formatPaise(offer.min_subtotal_paise)}+`
+                      : ""}
+                  </span>
+                  {offer.title ? <span className="text-[var(--ink-secondary)]"> ({offer.title})</span> : null}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2
+              id="menu-heading"
+              className="font-serif text-2xl font-bold text-[var(--brand-green-900)] sm:text-3xl"
+            >
+              Browse Our Menu
+            </h2>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+              {loading
+                ? "Loading catalog..."
+                : showLiveCatalog
+                  ? `Showing ${filteredProducts.length} of ${products.length} published products.`
+                  : "Live products published in Admin will appear here automatically."}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-secondary)]"
+                aria-hidden="true"
+              />
+              <input
+                aria-label="Search products"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search fruit cups, dry fruits..."
+                className="min-h-11 rounded-full border border-[var(--border-warm)] bg-[var(--surface-card)] pl-9 pr-4 text-sm"
+              />
+            </div>
+
+            <select
+              aria-label="Sort products"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as "featured" | "price_asc" | "price_desc")}
+              className="min-h-11 rounded-full border border-[var(--border-warm)] bg-[var(--surface-card)] px-4 text-sm font-medium"
+            >
+              <option value="featured">Featured</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedCategory("all")}
+            className={`min-h-10 rounded-full px-4 py-1.5 text-sm font-semibold ${
+              selectedCategory === "all"
+                ? "bg-[var(--brand-green-700)] text-white"
+                : "border border-[var(--border-warm)] bg-[var(--surface-card)]"
+            }`}
+          >
+            All Categories
+          </button>
+
+          {(categories.length > 0 ? categories : CONFIRMED_CATEGORIES).map((cat) => (
+            <button
+              key={cat.slug}
+              type="button"
+              onClick={() => setSelectedCategory(cat.slug)}
+              className={`min-h-10 rounded-full px-4 py-1.5 text-sm font-semibold ${
+                selectedCategory === cat.slug
+                  ? "bg-[var(--brand-green-700)] text-white"
+                  : "border border-[var(--border-warm)] bg-[var(--surface-card)]"
+              }`}
+            >
+              {cat.name}
+            </button>
+          ))}
+
+          <button
+            type="button"
+            onClick={() => setSeasonalOnly((v) => !v)}
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold ${
+              seasonalOnly
+                ? "bg-[var(--fruit-mango)] text-white"
+                : "border border-[var(--border-warm)] bg-[var(--surface-card)]"
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            Seasonal
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPartyOnly((v) => !v)}
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold ${
+              partyOnly
+                ? "bg-[var(--fruit-berry)] text-white"
+                : "border border-[var(--border-warm)] bg-[var(--surface-card)]"
+            }`}
+          >
+            <CalendarHeart className="h-3.5 w-3.5" aria-hidden="true" />
+            Party-Size
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLikedOnly((v) => !v)}
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold ${
+              likedOnly
+                ? "bg-[var(--fruit-berry)] text-white"
+                : "border border-[var(--border-warm)] bg-[var(--surface-card)]"
+            }`}
+          >
+            <Heart className={`h-3.5 w-3.5 ${likedOnly ? "fill-current" : ""}`} aria-hidden="true" />
+            Liked{likedIds.size > 0 ? ` (${likedIds.size})` : ""}
+          </button>
+        </div>
+
+        {showLiveCatalog ? (
+          filteredProducts.length > 0 ? (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {filteredProducts.map((product) => {
+                const activeVariants = (product.variants ?? []).filter((v) => v.is_active);
+                const selectedVar =
+                  activeVariants.find((v) => v.id === selectedVariants[product.id]) ??
+                  activeVariants[0];
+                const inStock =
+                  selectedVar?.inStock ??
+                  (!selectedVar?.inventory ||
+                    selectedVar.inventory.length === 0 ||
+                    selectedVar.inventory.some((i) => i.is_available && i.stock_qty > 0));
+
+                return (
+                  <article
+                    key={product.id}
+                    className="flex flex-col justify-between rounded-[var(--radius-md)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-4"
+                  >
+                    <div>
+                      <Link
+                        to={`/products/${product.slug}`}
+                        className="block overflow-hidden rounded-xl bg-[var(--surface-subtle)]"
+                      >
+                        <div className="relative aspect-[4/3] w-full">
+                          {product.image_url ? (
+                            <img
+                              src={product.image_url}
+                              alt={product.name}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full items-center justify-center p-4 text-center text-xs text-[var(--ink-secondary)]">
+                              Image pending in Admin
+                            </div>
+                          )}
+                        </div>
+                      </Link>
+
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold uppercase text-[var(--brand-green-700)]">
+                          {product.category?.name}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={
+                            likedIds.has(product.id)
+                              ? `Unlike ${product.name}`
+                              : `Like ${product.name}`
+                          }
+                          aria-pressed={likedIds.has(product.id)}
+                          onClick={() => void handleSaveWishlist(product)}
+                          className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                            likedIds.has(product.id)
+                              ? "border-[var(--fruit-berry)] bg-[var(--status-danger-bg)] text-[var(--fruit-berry)]"
+                              : "border-[var(--border-warm)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:border-[var(--fruit-berry)] hover:text-[var(--fruit-berry)]"
+                          }`}
+                        >
+                          <Heart
+                            className={`h-3.5 w-3.5 ${likedIds.has(product.id) ? "fill-current" : ""}`}
+                            aria-hidden="true"
+                          />
+                          <span>{likedIds.has(product.id) ? "Liked" : "Like"}</span>
+                        </button>
+                      </div>
+
+                      <Link to={`/products/${product.slug}`} className="mt-1 block">
+                        <h3 className="text-lg font-bold hover:underline">{product.name}</h3>
+                      </Link>
+                      {product.description && (
+                        <p className="mt-1 line-clamp-2 text-sm text-[var(--ink-secondary)]">
+                          {product.description}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-4 space-y-3 border-t border-[var(--border-warm)] pt-3">
+                      {activeVariants.length > 0 && selectedVar ? (
+                        <>
+                          <div className="flex flex-wrap gap-1.5">
+                            {activeVariants.map((v) => (
+                              <button
+                                key={v.id}
+                                type="button"
+                                onClick={() =>
+                                  setSelectedVariants((prev) => ({ ...prev, [product.id]: v.id }))
+                                }
+                                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                  v.id === selectedVar.id
+                                    ? "bg-[var(--brand-green-700)] text-white"
+                                    : "border border-[var(--border-warm)] bg-[var(--surface-canvas)]"
+                                }`}
+                              >
+                                {v.label}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-lg font-bold text-[var(--brand-green-900)]">
+                              {formatPaise(selectedVar.price_paise)}
+                            </span>
+                            <span
+                              className={`text-xs font-semibold ${
+                                inStock
+                                  ? "text-[var(--status-success-fg)]"
+                                  : "text-[var(--status-danger-fg)]"
+                              }`}
+                            >
+                              {inStock ? "Available" : "Sold out"}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={!inStock}
+                            onClick={() => {
+                              addItem({
+                                variantId: selectedVar.id,
+                                productId: product.id,
+                                productSlug: product.slug,
+                                productName: product.name,
+                                variantLabel: selectedVar.label,
+                                unitType: selectedVar.unit_type,
+                                unitPricePaise: selectedVar.price_paise,
+                              });
+                              setStatusMessage(
+                                `Added ${product.name} (${selectedVar.label}) to your bag.`,
+                              );
+                            }}
+                            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--brand-green-700)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-green-800)] disabled:bg-[var(--surface-subtle)] disabled:text-[var(--ink-secondary)]"
+                          >
+                            <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                            {inStock ? "Add to bag" : "Sold out"}
+                          </button>
+                        </>
+                      ) : (
+                        <p className="text-xs text-[var(--ink-secondary)]">
+                          No purchasable variants published yet.
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-8 text-center">
+              <p className="font-semibold text-[var(--brand-green-900)]">
+                {partyOnly && !products.some((p) => p.is_party_eligible)
+                  ? "No Party-Size products have been enabled yet."
+                  : seasonalOnly && !products.some((p) => p.is_seasonal)
+                    ? "No Seasonal products have been enabled yet."
+                    : likedOnly && likedIds.size === 0
+                      ? "You haven't liked any items yet."
+                      : "No products match your filters."}
+              </p>
+              {partyOnly && !products.some((p) => p.is_party_eligible) && (
+                <p className="text-sm text-[var(--ink-secondary)]">
+                  In Admin Dashboard (&rarr; Catalog &amp; Variants), click{" "}
+                  <strong>Party-Size: OFF &rarr; ON</strong> on any product you want to offer for party orders.
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setSelectedCategory("all");
+                  setSeasonalOnly(false);
+                  setPartyOnly(false);
+                  setLikedOnly(false);
+                }}
+                className="inline-flex min-h-10 items-center justify-center rounded-full border border-[var(--brand-green-700)] bg-[var(--surface-tint-green)] px-4 py-1.5 text-sm font-semibold text-[var(--brand-green-900)] hover:opacity-90"
+              >
+                Show all menu items
+              </button>
+            </div>
+          )
+        ) : (
+          <div className="space-y-5">
+            <div className="rounded-[var(--radius-md)] border border-[var(--fruit-mango)]/40 bg-[var(--fruit-mango-bg)] px-4 py-3 text-sm text-[var(--status-warning-fg)]">
+              <strong>
+                {databaseConnected
+                  ? "No live products published yet:"
+                  : "Supabase Catalog Setup Pending:"}
+              </strong>{" "}
+              {databaseConnected
+                ? "Sign in on Admin Login to add categories, products, and prices."
+                : "Run supabase/schema.sql in Supabase SQL Editor, then add products in Admin Login. Cards below are placeholders."}
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {PHASE1_PLACEHOLDER_ITEMS.map((item) => (
+                <article
+                  key={item.id}
+                  className="flex flex-col justify-between rounded-[var(--radius-md)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-5"
+                >
+                  <div>
+                    <span className="rounded-full bg-[var(--surface-subtle)] px-2.5 py-1 text-xs font-semibold">
+                      Placeholder
+                    </span>
+                    <h3 className="mt-3 text-lg font-bold">{item.name}</h3>
+                    <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">{item.summary}</p>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between border-t border-[var(--border-warm)] pt-3 text-sm">
+                    <span className="text-[var(--ink-secondary)]">{item.sellingUnitLabel}</span>
+                    <span className="font-bold text-[var(--brand-green-900)]">Price TBD</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Storefront Capabilities */}
+      <section aria-labelledby="capabilities-heading" className="mt-14">
+        <h2
+          id="capabilities-heading"
+          className="font-serif text-2xl font-bold text-[var(--brand-green-900)] sm:text-3xl"
+        >
+          Pickup, Local Delivery &amp; Special Options
+        </h2>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-5">
+            <MapPin className="h-5 w-5 text-[var(--brand-green-700)]" aria-hidden="true" />
+            <h3 className="mt-3 font-bold">Pickup &amp; Local Delivery</h3>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+              Order as a guest or sign in to save addresses and view order history.
+            </p>
+          </div>
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-5">
+            <CalendarHeart className="h-5 w-5 text-[var(--fruit-berry)]" aria-hidden="true" />
+            <h3 className="mt-3 font-bold">Party-Size Ordering</h3>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+              Filter party-eligible packs and schedule event delivery in checkout.
+            </p>
+          </div>
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-5">
+            <Gift className="h-5 w-5 text-[var(--fruit-mango)]" aria-hidden="true" />
+            <h3 className="mt-3 font-bold">Gift Notes</h3>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+              Include a personalized gift note on any order.
+            </p>
+          </div>
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-5">
+            <Utensils className="h-5 w-5 text-[var(--fruit-kiwi)]" aria-hidden="true" />
+            <h3 className="mt-3 font-bold">Cash &amp; Upcoming UPI</h3>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+              Cash on Pickup/Delivery active now; Razorpay UPI activates in Phase 5.
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,214 @@
+# PROJECT_OVERVIEW.md
+
+# The Fruit Cup — E-commerce Project Overview
+
+## 1. Project summary
+
+**The Fruit Cup** is planned as a single-brand food and drink business selling online and through physical shops. The initial product direction includes dry fruits and other food or drink products. Customers should be able to browse products easily, place orders for pickup or local delivery, and access seasonal, party-size, and gift options.
+
+This overview records the answers provided in the requirements questionnaire. Items that are broad or undecided are labeled **To confirm** rather than treated as finalized decisions.
+
+## 2. Brand and store model
+
+- **Brand name:** The Fruit Cup
+- **Store type:** Single-brand store
+- **Sales channels:** E-commerce website and physical shops
+- **Business model:** Direct sales to customers, online and in-store
+- **Products identified:** Dry fruits; other food and drink products are also intended, but the exact range is not yet specified
+- **Operating area:** Around the business’s city
+- **Order fulfillment:** Pickup and local delivery
+
+### To confirm
+
+- City and country
+- Whether the physical shops already exist or are planned
+- Whether online orders can be fulfilled by any shop or by one central location
+- Delivery radius, hours, fees, and order cutoff times
+- Whether online and in-store stock and pricing will be synchronized
+
+## 3. Customers
+
+The intended audience is described as **all types of customers**. This is currently broad. The first release should keep product discovery and ordering accessible to a general audience, while the business identifies its main customer groups over time.
+
+### To confirm
+
+- Priority customer groups, such as households, gift buyers, students, or office customers
+- Whether products are aimed at everyday snacks, gifting, events, or several occasions
+- Any age, dietary, or accessibility needs that should shape the experience
+
+## 4. Product categories and catalog
+
+The selected category answer was **“all types.”** The catalog structure and complete product range have not yet been defined. Dry fruits are confirmed as an intended product area; other foods and drinks are also under consideration.
+
+### Initial catalog requirements
+
+- Organize products into clear, easy-to-browse categories.
+- Support product details such as name, description, price, images, availability, and options where relevant.
+- Provide a way to feature seasonal products.
+- Support party-size ordering and gift-related products or options.
+- Keep nutrition information available for applicable products.
+
+### To confirm before catalog setup
+
+- Product list and category/subcategory names
+- Whether products are sold by item, weight, pack, or bundle
+- Sizes, variants, and customization options
+- Ingredient, allergen, dietary, and nutrition data required for each product
+- Product availability rules and stock tracking needs
+- Whether “The Fruit Cup” will continue to focus on parfaits or represent a broader food and dry-fruit shop
+
+## 5. Brand and design direction
+
+- **Preferred style:** Fresh and natural
+- **Preferred colors:** Green and cream, with bright fruit colors as accents
+- **Design priorities:** Easy product browsing, clear category structure, appetizing product imagery, and a welcoming experience across online and physical-shop customers
+
+A suitable initial visual direction is a clean, natural storefront with cream backgrounds, leafy green navigation or accents, and brighter product colors used to distinguish flavors and seasonal items. Final color values, typography, photography, and visual assets remain to be selected.
+
+## 6. Customer-facing requirements
+
+The questionnaire response requested **“all types”** of customer features. The following baseline set is proposed for planning and should be confirmed before detailed design:
+
+- Browse categories and view product details
+- Search and filter products
+- View availability and pricing
+- Add items to a cart and update quantities
+- Choose pickup or local delivery
+- Select UPI or cash on pickup/delivery as available payment methods
+- Receive an order receipt
+- View seasonal offerings
+- Place party-size orders
+- Add gift notes
+- View nutrition information where supplied
+- Receive clear order confirmation and status updates
+
+### To confirm
+
+- Whether customer accounts are needed or guest checkout is preferred
+- Whether customers need saved addresses, order history, or reorder options
+- Reviews, loyalty rewards, discounts, gift cards, or subscriptions
+- How party orders are scheduled and whether advance notice is required
+- Whether customers can select pickup/delivery times
+
+## 7. Admin requirements
+
+The requested admin feature scope was **“all.”** For initial planning, this means an admin area should be considered for managing the core business workflow:
+
+- Product catalog, categories, images, prices, and availability
+- Orders and order status
+- Pickup and delivery settings
+- Seasonal menu updates
+- Party-size and gift-order details
+- Customer and order information needed to fulfill purchases
+- Basic sales and order summaries
+- Receipt and GST invoice settings, subject to the business’s confirmed requirements
+- Staff accounts and access permissions
+
+The exact reporting, inventory, discount, and customer-management needs are **to confirm**.
+
+## 8. Staff access and roles
+
+Staff access is requested for:
+
+- **Order management**
+- **Delivery staff**
+
+A role-based setup is recommended so staff can access only what they need. For example, order staff can update preparation and fulfillment status, while delivery staff can view assigned deliveries and update delivery progress.
+
+### To confirm
+
+- Whether preparation/kitchen staff need accounts
+- Whether staff can edit products, prices, customer details, or refunds
+- Whether delivery assignments are handled by shop staff or an external service
+- Who can issue invoices and manage GST-related settings
+
+## 9. Payments, fulfillment, and invoices
+
+### Payments
+
+- **UPI:** Required/preferred
+- **Cash on pickup or delivery:** Required/preferred
+- Other payment methods: Not specified
+
+### Fulfillment
+
+- **Pickup:** Yes
+- **Local delivery:** Yes, around the business’s city
+- Delivery provider, coverage, times, and fees: To confirm
+
+### Receipts and GST
+
+- **Order receipts:** Required
+- **GST invoices:** Requested
+- **GST requirements:** Yes, but exact requirements and business details are not supplied
+
+The business should confirm its applicable GST and invoicing needs with a qualified local professional or the relevant authority before implementation. This overview does not assume registration status, tax rates, invoice fields, or legal obligations.
+
+## 10. Special features
+
+Requested ideas:
+
+- Seasonal menu
+- Party-size ordering
+- Gift notes
+- Nutrition information
+
+Nutrition details should be shown only when accurate product data is available. Gift notes and party ordering should be incorporated into the order flow in a way that does not make standard ordering harder.
+
+## 11. First-release priority
+
+The stated first priority is **easy product browsing**.
+
+Recommended experience focus:
+
+1. Clear categories and subcategories
+2. Search and useful filters
+3. Readable product cards with images, prices, and availability
+4. Straightforward product details
+5. Visible pickup and delivery choices
+6. A simple cart and checkout flow
+
+## 12. Initial scope and open decisions
+
+### Confirmed direction
+
+- Brand: The Fruit Cup
+- Single-brand store
+- Online and physical-shop sales
+- Dry fruits and a broader food/drink range are planned
+- City-area operation with pickup and local delivery
+- Fresh, natural visual style using green, cream, and bright fruit accents
+- UPI and cash on pickup/delivery
+- Order receipts and GST invoices requested
+- Seasonal menu, party-size orders, gift notes, and nutrition information
+- Easy product browsing is the primary priority
+- Staff order-management and delivery access are needed
+
+### Decisions still needed
+
+1. Final product range and catalog structure
+2. City, country, delivery area, timing, and fees
+3. Relationship between the parfait concept and the broader dry-fruit/food catalog
+4. Inventory approach across online and physical shops
+5. Exact customer and admin feature list for the first release
+6. Account/guest-checkout preference
+7. Staff roles and permissions
+8. Payment provider and any additional payment methods
+9. GST invoice details and business configuration
+10. Product information and nutrition/allergen data available at launch
+
+## 13. Working definition of success
+
+The first version should let a customer quickly find a product, understand its price and availability, choose pickup or local delivery, and place an order with the selected payment method. The business should be able to manage products and orders, and authorized staff should be able to support fulfillment and delivery. Seasonal, party-size, gift-note, and nutrition features should be included where the product data and operating process are ready.
+
+---
+
+*Prepared from the submitted questionnaire answers. Broad responses such as “all types” and “all features” are recorded as open scope and have not been interpreted as a finalized exhaustive feature list.*
+
+## 14. Selected technology stack
+
+- **Frontend:** React with Vite
+- **Backend:** Node.js with Express
+- **Database:** Supabase (managed PostgreSQL)
+
+This stack was selected by the project owner. Authentication, Supabase Auth/Storage, hosting, versions, payment provider, and other services remain undecided.

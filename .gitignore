@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Vite / Build
+/dist/
+/out/
+
+# Tests
+/coverage/
+/playwright-report/
+/test-results/
+
+# Environment & Secrets
+.env
+.env*.local
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+*.tsbuildinfo

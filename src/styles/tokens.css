@@ -1,0 +1,54 @@
+/*
+ * The Fruit Cup — Reconciled Design Tokens (DEC-10)
+ * Fresh & natural leafy green + warm cream canvas + bright fruit accents.
+ * Contrast targets: WCAG 2.2 AA for text, controls, and focus indicators.
+ */
+
+:root {
+  /* Cream / Paper Surfaces */
+  --surface-canvas: #fcf9f2;       /* Warm natural cream background */
+  --surface-subtle: #f3ede0;       /* Soft oat/cream panel */
+  --surface-card: #fffdf8;         /* Elevated card surface */
+  --surface-tint-green: #e7f2e8;   /* Soft mint/leaf tint for active chips & banners */
+
+  /* Leafy Green Brand & Interactive Primaries */
+  --brand-green-900: #164024;      /* Deep leafy green text & strong headings */
+  --brand-green-700: #1f5c34;      /* Primary CTA & brand accent (>= 7:1 contrast with white) */
+  --brand-green-800: #174627;      /* Hover / pressed primary CTA */
+  --brand-green-200: #b9d7be;      /* Subtle green border */
+
+  /* Ink / Text */
+  --ink-primary: #1c281f;          /* Main readable body text */
+  --ink-secondary: #4a594e;        /* Muted labels & metadata (>= 4.5:1 on cream) */
+  --border-warm: #dfd7c5;          /* Card & divider lines */
+
+  /* Bright Fruit Accents (sparingly for seasonal, badges, and highlights) */
+  --fruit-berry: #b8293d;          /* Strawberry red accent / error-adjacent emphasis */
+  --fruit-mango: #d98218;          /* Mango/orange warm highlight */
+  --fruit-mango-bg: #fff3db;       /* Soft mango badge fill */
+  --fruit-kiwi: #4d8b31;           /* Kiwi fresh green indicator */
+
+  /* Semantic Feedback */
+  --status-success-fg: #1b5e34;
+  --status-success-bg: #e3f4e8;
+  --status-warning-fg: #7a4604;
+  --status-warning-bg: #fff2d6;
+  --status-danger-fg: #9c1f2e;
+  --status-danger-bg: #fde8eb;
+
+  /* Focus Ring */
+  --focus-ring: #1f5c34;
+
+  /* Radii & Motion */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 9999px;
+  --transition-fast: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition-fast: 0ms;
+  }
+}
