@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkoutSchema,
   imageUploadSchema,
+  productSchema,
   productUpdateSchema,
   quoteSchema,
   reviewCreateSchema,
@@ -45,6 +46,26 @@ describe("Server schemas and bag totals", () => {
         filename: "payload.svg",
         contentType: "image/svg+xml",
         dataBase64: "PHN2Zz48L3N2Zz4=",
+      }),
+    ).toThrowError();
+  });
+
+  it("accepts relative paths, https URLs, and image data URIs for product imageUrl", () => {
+    expect(
+      productSchema.parse({
+        categoryId: "c1",
+        slug: "almonds",
+        name: "Almonds",
+        imageUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==",
+      }).imageUrl,
+    ).toContain("data:image/png;base64,");
+
+    expect(() =>
+      productSchema.parse({
+        categoryId: "c1",
+        slug: "almonds",
+        name: "Almonds",
+        imageUrl: "http://insecure.example/a.png",
       }),
     ).toThrowError();
   });

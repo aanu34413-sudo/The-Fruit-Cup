@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { Router } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { mapRoleKeysToAppRole, requirePermission, type AuthenticatedRequest } from "../auth.ts";
+import { mapRoleKeysToAppRole, requirePermission, type AuthenticatedRequest } from "../auth";
 import {
   adminAssignDeliverySchema,
   adminStaffAssignSchema,
@@ -18,17 +18,17 @@ import {
   productUpdateSchema,
   storeSettingsSchema,
   variantSchema,
-} from "../schemas.ts";
-import { createServerSupabaseClient, getSupabaseConfig } from "../supabase.ts";
+} from "../schemas";
+import { createServerSupabaseClient, getSupabaseConfig } from "../supabase";
 import {
   assertEffectivePermission,
   getRoleDefaultPermissions,
-} from "../../src/modules/auth/permissions.ts";
+} from "../../src/modules/auth/permissions";
 import {
   assertOrderTransition,
   type FulfillmentType,
   type OrderStatus,
-} from "../../src/modules/orders/state-machine.ts";
+} from "../../src/modules/orders/state-machine";
 
 export const adminRouter = Router();
 
@@ -165,10 +165,6 @@ adminRouter.post("/upload", requirePermission("catalog:write"), async (req, res,
       return res.status(400).json({ error: "Image file must be between 1 byte and 5 MB." });
     }
 
-    if (!existsSync(UPLOADS_DIR)) {
-      mkdirSync(UPLOADS_DIR, { recursive: true });
-    }
-
     const baseSlug =
       path
         .basename(body.filename, path.extname(body.filename))
@@ -179,8 +175,29 @@ adminRouter.post("/upload", requirePermission("catalog:write"), async (req, res,
     const ext = EXT_BY_MIME[body.contentType];
     const safeName = `${baseSlug}-${Date.now()}-${randomBytes(3).toString("hex")}.${ext}`;
 
-    writeFileSync(path.join(UPLOADS_DIR, safeName), buffer);
-    return res.status(201).json({ imageUrl: `/uploads/products/${safeName}` });
+    if (!process.env.VERCEL) {
+      try {
+        if (!existsSync(UPLOADS_DIR)) {
+          mkdirSync(UPLOADS_DIR, { recursive: true });
+        }
+        writeFileSync(path.join(UPLOADS_DIR, safeName), buffer);
+        return res.status(201).json({ imageUrl: `/uploads/products/${safeName}` });
+      } catch (fsErr) {
+        const code = (fsErr as NodeJS.ErrnoException | null)?.code;
+        if (code !== "EROFS" && code !== "EACCES" && code !== "EPERM") {
+          throw fsErr;
+        }
+      }
+    }
+
+    if (buffer.length > 1_500_000) {
+      return res.status(400).json({
+        error: "On serverless hosting, uploaded images must be 1.5 MB or smaller (or paste an https:// image URL).",
+      });
+    }
+    return res.status(201).json({
+      imageUrl: `data:${body.contentType};base64,${buffer.toString("base64")}`,
+    });
   } catch (err) {
     return next(err);
   }

@@ -5,6 +5,7 @@ import { CONFIRMED_CATEGORIES, PHASE1_PLACEHOLDER_ITEMS } from "@/modules/catalo
 import { useCart } from "@/context/CartContext";
 import { useProductLikes } from "@/hooks/useProductLikes";
 import { formatPaise } from "@/utils/currency";
+import { supabase } from "@/utils/supabase";
 
 interface PublicVariant {
   id: string;
@@ -75,12 +76,75 @@ export function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
+
+    async function loadCatalogFallbackFromSupabase(): Promise<boolean> {
+      if (!supabase) return false;
+      const [catRes, prodRes, availRes, setRes, offerRes] = await Promise.all([
+        supabase
+          .from("categories")
+          .select("id, slug, name")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true }),
+        supabase
+          .from("products")
+          .select(
+            "id, slug, name, description, image_url, ingredients_text, is_seasonal, is_party_eligible, category:categories(id, slug, name), variants:product_variants(id, sku, label, unit_type, price_paise, is_active)",
+          )
+          .eq("is_active", true)
+          .eq("is_placeholder", false)
+          .order("is_featured", { ascending: false }),
+        supabase.rpc("get_public_variant_availability"),
+        supabase.rpc("get_public_store_settings"),
+        supabase
+          .from("coupons")
+          .select("id, code, title, description, discount_type, discount_value, min_subtotal_paise, ends_at")
+          .eq("is_public", true)
+          .eq("is_active", true)
+          .order("created_at", { ascending: false }),
+      ]);
+
+      if (cancelled || catRes.error || prodRes.error) return false;
+
+      const availabilityMap = new Map<string, boolean>();
+      if (!availRes.error && Array.isArray(availRes.data)) {
+        for (const row of availRes.data as Array<{ variant_id: string; in_stock: boolean }>) {
+          availabilityMap.set(row.variant_id, Boolean(row.in_stock));
+        }
+      }
+
+      const hydratedProducts = ((prodRes.data ?? []) as unknown as PublicProduct[]).map((prod) => ({
+        ...prod,
+        variants: (prod.variants ?? []).map((v) => ({
+          ...v,
+          inStock: availabilityMap.has(v.id) ? Boolean(availabilityMap.get(v.id)) : true,
+        })),
+      }));
+
+      const now = Date.now();
+      const activeOffers = ((offerRes.data ?? []) as Array<PublicOffer & { ends_at?: string | null }>).filter(
+        (offer) => !offer.ends_at || new Date(offer.ends_at).getTime() >= now,
+      );
+
+      const firstSettings =
+        !setRes.error && Array.isArray(setRes.data) && setRes.data[0]
+          ? (setRes.data[0] as { city?: string | null })
+          : null;
+
+      setCatalogError(false);
+      setDatabaseConnected(true);
+      setCategories((catRes.data ?? []) as PublicCategory[]);
+      setProducts(hydratedProducts);
+      setOffers(activeOffers);
+      setCity(firstSettings?.city ?? null);
+      return true;
+    }
+
     fetch("/api/store/catalog")
       .then((r) => {
         if (!r.ok) throw new Error("Failed to load catalog");
         return r.json();
       })
-      .then((data: {
+      .then(async (data: {
         databaseConnected?: boolean;
         categories?: PublicCategory[];
         products?: PublicProduct[];
@@ -88,6 +152,9 @@ export function HomePage() {
         settings?: { city?: string | null } | null;
       }) => {
         if (cancelled) return;
+        if (!data.databaseConnected && (await loadCatalogFallbackFromSupabase())) {
+          return;
+        }
         setCatalogError(false);
         setDatabaseConnected(Boolean(data.databaseConnected));
         setCategories(data.categories ?? []);
@@ -95,8 +162,10 @@ export function HomePage() {
         setOffers(data.offers ?? []);
         setCity(data.settings?.city ?? null);
       })
-      .catch(() => {
-        if (!cancelled) {
+      .catch(async () => {
+        if (cancelled) return;
+        const ok = await loadCatalogFallbackFromSupabase().catch(() => false);
+        if (!cancelled && !ok) {
           setDatabaseConnected(false);
           setCatalogError(true);
         }

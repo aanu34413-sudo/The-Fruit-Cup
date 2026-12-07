@@ -10,11 +10,16 @@ export const categorySchema = z.object({
   isActive: z.boolean().default(true),
 });
 
+const DATA_IMAGE_URI_REGEX = /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+
 const imageUrlSchemaField = z
   .string()
   .trim()
-  .max(500)
-  .refine((v) => !v || v.startsWith("/") || v.startsWith("https://"), "Invalid image URL")
+  .max(2_500_000)
+  .refine(
+    (v) => !v || v.startsWith("/") || v.startsWith("https://") || DATA_IMAGE_URI_REGEX.test(v),
+    "Invalid image URL",
+  )
   .optional()
   .nullable();
 
