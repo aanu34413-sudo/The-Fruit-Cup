@@ -16,9 +16,15 @@ export function getAllowedOrigins(env: NodeJS.ProcessEnv = process.env): string[
     const normalized = normalizeOrigin(candidate);
     if (normalized) origins.add(normalized);
   }
-  if (env.VERCEL_URL) {
-    const normalized = normalizeOrigin(`https://${env.VERCEL_URL}`);
-    if (normalized) origins.add(normalized);
+  for (const vercelHost of [
+    env.VERCEL_URL,
+    env.VERCEL_BRANCH_URL,
+    env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]) {
+    if (vercelHost) {
+      const normalized = normalizeOrigin(`https://${vercelHost}`);
+      if (normalized) origins.add(normalized);
+    }
   }
   if (env.ALLOWED_ORIGINS) {
     for (const part of env.ALLOWED_ORIGINS.split(",")) {
@@ -56,6 +62,9 @@ export function getCanonicalServerAppUrl(env: NodeJS.ProcessEnv = process.env): 
   return (
     normalizeOrigin(env.APP_URL) ??
     normalizeOrigin(env.VITE_APP_URL) ??
+    (env.VERCEL_PROJECT_PRODUCTION_URL
+      ? normalizeOrigin(`https://${env.VERCEL_PROJECT_PRODUCTION_URL}`)
+      : null) ??
     (env.VERCEL_URL ? normalizeOrigin(`https://${env.VERCEL_URL}`) : null)
   );
 }

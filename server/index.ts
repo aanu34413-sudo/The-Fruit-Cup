@@ -21,10 +21,7 @@ export const app = express();
 app.use(
   cors({
     origin(origin, callback) {
-      if (isAllowedOrigin(origin)) {
-        return callback(null, true);
-      }
-      return callback(new Error("Origin not allowed by CORS policy."));
+      return callback(null, isAllowedOrigin(origin));
     },
   }),
 );

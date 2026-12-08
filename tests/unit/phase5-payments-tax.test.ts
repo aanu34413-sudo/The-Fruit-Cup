@@ -201,6 +201,14 @@ describe("Phase 5 — Razorpay signatures, GST, shipping, and CORS", () => {
     expect(isAllowedOrigin("https://evil.example", prodEnv)).toBe(false);
     expect(isAllowedOrigin(undefined, prodEnv)).toBe(true);
 
+    const vercelEnv = {
+      NODE_ENV: "production",
+      VERCEL: "1",
+      VERCEL_PROJECT_PRODUCTION_URL: "the-fruit-cup.vercel.app",
+    } as NodeJS.ProcessEnv;
+    expect(isAllowedOrigin("https://the-fruit-cup.vercel.app", vercelEnv)).toBe(true);
+    expect(isAllowedOrigin("https://evil.example", vercelEnv)).toBe(false);
+
     const devEnv = { NODE_ENV: "development" } as NodeJS.ProcessEnv;
     expect(isAllowedOrigin("http://localhost:5173", devEnv)).toBe(true);
   });
