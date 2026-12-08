@@ -2,13 +2,25 @@ import { createHash, randomBytes } from "node:crypto";
 import { Router } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveAuthFromRequest } from "../auth.js";
-import { checkoutSchema, quoteSchema, reviewCreateSchema } from "../schemas.js";
+import { checkoutSchema, quoteSchema, razorpayVerifySchema, reviewCreateSchema } from "../schemas.js";
 import {
   createAuthedSupabaseClient,
   createPublicSupabaseClient,
   createServerSupabaseClient,
   getSupabaseConfig,
 } from "../supabase.js";
+import {
+  createRazorpayOrder,
+  fetchRazorpayPayment,
+  getRazorpayConfig,
+  verifyRazorpayCheckoutSignature,
+} from "../services/razorpay.js";
+import {
+  calculateServerGst,
+  evaluateDeliveryRules,
+  type DeliveryRulesConfig,
+} from "../services/taxAndShipping.js";
+import type { TaxPricingMode } from "../../src/modules/invoicing/types.js";
 
 export const storeRouter = Router();
 
@@ -142,6 +154,8 @@ interface QuoteInput {
   couponCode?: string | null;
   fulfillmentType: "PICKUP" | "LOCAL_DELIVERY";
   branchId?: string | null;
+  deliveryPostal?: string | null;
+  customerState?: string | null;
   isPartyOrder?: boolean;
   requestedFor?: string | null;
 }
@@ -155,7 +169,7 @@ async function evaluateQuoteOnServer(supabase: SupabaseClient, input: QuoteInput
       ? await supabase
           .from("product_variants")
           .select(
-            "id, sku, label, unit_type, price_paise, is_active, product:products(id, slug, name, is_active, is_placeholder), inventory:inventory_items(branch_id, stock_qty, is_available)",
+            "id, sku, label, unit_type, price_paise, tax_category_code, is_active, product:products(id, slug, name, is_active, is_placeholder), inventory:inventory_items(branch_id, stock_qty, is_available)",
           )
           .in("id", variantIds)
       : { data: [], error: null };
@@ -170,6 +184,7 @@ async function evaluateQuoteOnServer(supabase: SupabaseClient, input: QuoteInput
     label: string;
     unit_type: string;
     price_paise: number;
+    tax_category_code?: string | null;
     is_active: boolean;
     product: { id: string; slug: string; name: string; is_active: boolean; is_placeholder: boolean } | null;
     inventory?: Array<{ branch_id: string; stock_qty: number; is_available: boolean }>;
@@ -299,12 +314,82 @@ async function evaluateQuoteOnServer(supabase: SupabaseClient, input: QuoteInput
     }
   }
 
-  const taxConfigured = Boolean(settings?.is_gst_configured);
-  const deliveryFeeConfigured =
-    input.fulfillmentType === "PICKUP" ? true : Boolean(settings?.has_delivery_rules);
-  const taxPaise = 0;
-  const deliveryFeePaise = 0;
-  const totalPaise = Math.max(0, subtotalPaise - discountPaise + taxPaise + deliveryFeePaise);
+  interface FullTaxSettings {
+    legal_business_name?: string | null;
+    legal_address?: string | null;
+    seller_state?: string | null;
+    gstin?: string | null;
+    is_gst_registered?: boolean | null;
+    pricing_tax_mode?: TaxPricingMode;
+    shipping_tax_bps?: number;
+  }
+
+  const cfg = getSupabaseConfig();
+  let deliveryRules: DeliveryRulesConfig | null = null;
+  let fullTaxSettings: FullTaxSettings | null = null;
+  const taxRateByCode = new Map<string, { hsn_sac_code: string | null; rate_bps: number; is_exempt: boolean }>();
+
+  if (cfg.hasServiceRole) {
+    const adminClient = createServerSupabaseClient();
+    const [fullSetRes, taxRes] = await Promise.all([
+      adminClient.from("store_settings").select("*").eq("id", "default").maybeSingle(),
+      adminClient.from("tax_rates").select("code, hsn_sac_code, rate_bps, is_exempt").eq("is_active", true),
+    ]);
+    if (fullSetRes.data) {
+      deliveryRules = (fullSetRes.data.delivery_rules_json as DeliveryRulesConfig | null) ?? null;
+      fullTaxSettings = fullSetRes.data as FullTaxSettings;
+    }
+    if (!taxRes.error && Array.isArray(taxRes.data)) {
+      for (const tr of taxRes.data as Array<{
+        code: string;
+        hsn_sac_code: string | null;
+        rate_bps: number;
+        is_exempt: boolean;
+      }>) {
+        taxRateByCode.set(tr.code, tr);
+      }
+    }
+  }
+
+  const netSubtotal = Math.max(0, subtotalPaise - discountPaise);
+  const deliveryEval = evaluateDeliveryRules({
+    fulfillmentType: input.fulfillmentType,
+    netSubtotalPaise: netSubtotal,
+    deliveryPostal: input.deliveryPostal,
+    rules: deliveryRules,
+  });
+
+  const taxLines = evaluatedItems
+    .filter((i) => i.available && i.unitPricePaise != null)
+    .map((i) => {
+      const dbVar = dbVariants.find((v) => v.id === i.variantId);
+      const rateInfo = dbVar?.tax_category_code ? taxRateByCode.get(dbVar.tax_category_code) : undefined;
+      return {
+        variantId: i.variantId,
+        title: `${i.productName} — ${i.variantLabel}`,
+        quantity: i.quantity,
+        unitPricePaise: i.unitPricePaise ?? 0,
+        lineSubtotalPaise: i.lineTotalPaise ?? 0,
+        hsnSacCode: rateInfo?.hsn_sac_code ?? null,
+        gstRateBps: rateInfo ? rateInfo.rate_bps : null,
+        isExempt: rateInfo?.is_exempt ?? false,
+      };
+    });
+
+  const gstEval = calculateServerGst({
+    isGstRegistered: fullTaxSettings?.is_gst_registered ?? null,
+    gstin: fullTaxSettings?.gstin ?? null,
+    sellerState: fullTaxSettings?.seller_state ?? null,
+    customerState: input.customerState ?? null,
+    fulfillmentType: input.fulfillmentType,
+    pricingTaxMode: (fullTaxSettings?.pricing_tax_mode ?? "UNCONFIGURED") as TaxPricingMode,
+    discountPaise,
+    deliveryFeePaise: deliveryEval.deliveryFeePaise,
+    shippingTaxBps: fullTaxSettings?.shipping_tax_bps ?? 0,
+    lines: taxLines,
+  });
+
+  const rzp = getRazorpayConfig();
 
   return {
     items: evaluatedItems,
@@ -312,14 +397,25 @@ async function evaluateQuoteOnServer(supabase: SupabaseClient, input: QuoteInput
     discountPaise,
     couponCodeApplied,
     couponError,
-    taxPaise,
-    deliveryFeePaise,
-    totalPaise,
-    taxConfigured,
-    deliveryFeeConfigured,
+    taxPaise: gstEval.totalTaxPaise,
+    cgstPaise: gstEval.cgstPaise,
+    sgstPaise: gstEval.sgstPaise,
+    igstPaise: gstEval.igstPaise,
+    deliveryFeePaise: deliveryEval.deliveryFeePaise,
+    deliveryTaxPaise: gstEval.deliveryTaxPaise,
+    totalPaise: gstEval.totalPaise,
+    taxConfigured: gstEval.taxConfigured,
+    documentKind: gstEval.documentKind,
+    deliveryFeeConfigured: deliveryEval.deliveryFeeConfigured,
+    deliveryError: deliveryEval.deliveryError,
     partyLeadError,
     hasUnavailableItems,
+    razorpay: {
+      isConfigured: rzp.isConfigured,
+      enabledMethods: rzp.enabledMethods,
+    },
     settings,
+    gstDetail: gstEval,
   };
 }
 
@@ -596,16 +692,17 @@ storeRouter.post("/quote", async (req, res, next) => {
 storeRouter.post("/checkout", async (req, res, next) => {
   try {
     const parsed = checkoutSchema.parse(req.body);
-    if (parsed.paymentMethod === "RAZORPAY_UPI") {
-      return res.status(400).json({
-        error:
-          "Razorpay UPI gateway activates in Phase 5. Select Cash on Pickup or Cash on Delivery.",
-      });
-    }
-
     const cfg = getSupabaseConfig();
     if (!cfg.isPublicConfigured) {
       return res.status(503).json({ error: "Store backend is not configured." });
+    }
+
+    const rzp = getRazorpayConfig();
+    if (parsed.paymentMethod === "RAZORPAY_UPI" && (!rzp.isConfigured || !cfg.hasServiceRole)) {
+      return res.status(503).json({
+        error:
+          "Razorpay UPI is not configured on the server yet. Select Cash on Pickup or Cash on Delivery.",
+      });
     }
 
     const authUser = await resolveAuthFromRequest(req);
@@ -620,6 +717,8 @@ storeRouter.post("/checkout", async (req, res, next) => {
       couponCode: parsed.couponCode,
       fulfillmentType: parsed.fulfillmentType,
       branchId: parsed.branchId,
+      deliveryPostal: parsed.deliveryPostal,
+      customerState: parsed.customerState,
       isPartyOrder: parsed.isPartyOrder,
       requestedFor: parsed.requestedFor,
     });
@@ -635,6 +734,9 @@ storeRouter.post("/checkout", async (req, res, next) => {
     if (quote.partyLeadError) {
       return res.status(400).json({ error: quote.partyLeadError });
     }
+    if (quote.deliveryError) {
+      return res.status(400).json({ error: quote.deliveryError });
+    }
 
     const orderNumber = generateOrderNumber();
     const receiptToken = randomBytes(24).toString("hex");
@@ -645,6 +747,9 @@ storeRouter.post("/checkout", async (req, res, next) => {
       : authUser
         ? createAuthedSupabaseClient(authUser.accessToken)
         : createPublicSupabaseClient();
+
+    let createdOrder: Record<string, unknown> | null = null;
+    let outReceiptToken: string | null = receiptToken;
 
     const { data: rpcOrder, error: rpcErr } = await rpcClient.rpc("create_customer_order", {
       p_order_number: orderNumber,
@@ -668,84 +773,268 @@ storeRouter.post("/checkout", async (req, res, next) => {
     });
 
     if (!rpcErr && Array.isArray(rpcOrder) && rpcOrder[0]) {
-      return res.status(201).json({ order: rpcOrder[0], receiptToken });
-    }
-
-    if (rpcErr && !rpcErr.message.includes("create_customer_order")) {
+      createdOrder = rpcOrder[0] as Record<string, unknown>;
+      if (cfg.hasServiceRole && (quote.taxPaise > 0 || quote.deliveryFeePaise > 0 || parsed.customerState)) {
+        const svc = createServerSupabaseClient();
+        await svc
+          .from("orders")
+          .update({
+            tax_paise: quote.taxPaise,
+            delivery_fee_paise: quote.deliveryFeePaise,
+            total_paise: quote.totalPaise,
+          })
+          .eq("id", createdOrder.id);
+        createdOrder.tax_paise = quote.taxPaise;
+        createdOrder.delivery_fee_paise = quote.deliveryFeePaise;
+        createdOrder.total_paise = quote.totalPaise;
+      }
+    } else if (rpcErr && !rpcErr.message.includes("create_customer_order")) {
       return res.status(400).json({ error: rpcErr.message });
+    } else {
+      if (!cfg.hasServiceRole) {
+        return res.status(503).json({
+          error:
+            "Apply supabase/migrations/20261205_customer_completion.sql in Supabase SQL Editor (or set SUPABASE_SERVICE_ROLE_KEY in .env) to enable checkout.",
+        });
+      }
+
+      const serviceClient = createServerSupabaseClient();
+      const orderItems = quote.items.map((item) => ({
+        variant_id: item.variantId,
+        title_snapshot: `${item.productName} — ${item.variantLabel}`,
+        unit_price_paise: item.unitPricePaise,
+        quantity: item.quantity,
+        line_total_paise: item.lineTotalPaise,
+      }));
+
+      const { data: insertedOrder, error: orderErr } = await serviceClient
+        .from("orders")
+        .insert({
+          order_number: orderNumber,
+          customer_id: authUser?.id ?? null,
+          branch_id: parsed.branchId ?? null,
+          customer_name: parsed.customerName,
+          customer_phone: parsed.customerPhone,
+          customer_email: parsed.customerEmail || authUser?.email || null,
+          delivery_address:
+            parsed.fulfillmentType === "LOCAL_DELIVERY" ? parsed.deliveryAddress ?? null : null,
+          delivery_postal:
+            parsed.fulfillmentType === "LOCAL_DELIVERY" ? parsed.deliveryPostal ?? null : null,
+          fulfillment_type: parsed.fulfillmentType,
+          status: "PLACED",
+          payment_method: parsed.paymentMethod,
+          payment_status: "PENDING",
+          is_party_order: parsed.isPartyOrder,
+          requested_for: parsed.requestedFor ? new Date(parsed.requestedFor).toISOString() : null,
+          gift_note: parsed.giftNote || null,
+          subtotal_paise: quote.subtotalPaise,
+          tax_paise: quote.taxPaise,
+          delivery_fee_paise: quote.deliveryFeePaise,
+          total_paise: quote.totalPaise,
+        })
+        .select(
+          "id, order_number, status, fulfillment_type, payment_method, payment_status, subtotal_paise, tax_paise, delivery_fee_paise, total_paise",
+        )
+        .single();
+
+      if (orderErr || !insertedOrder) {
+        return res.status(500).json({ error: "Failed to record order." });
+      }
+
+      const { error: itemsErr } = await serviceClient
+        .from("order_items")
+        .insert(orderItems.map((oi) => ({ ...oi, order_id: insertedOrder.id })));
+
+      if (itemsErr) {
+        await serviceClient.from("orders").delete().eq("id", insertedOrder.id);
+        return res.status(500).json({ error: "Failed to record order items; order rolled back." });
+      }
+
+      const { error: histErr } = await serviceClient.from("order_status_history").insert({
+        order_id: insertedOrder.id,
+        from_status: null,
+        to_status: "PLACED",
+        actor_id: authUser?.id ?? null,
+        note: "Order placed by customer",
+      });
+
+      if (histErr) {
+        await serviceClient.from("orders").delete().eq("id", insertedOrder.id);
+        return res.status(500).json({ error: "Failed to record initial order status." });
+      }
+
+      createdOrder = insertedOrder as Record<string, unknown>;
+      outReceiptToken = null;
     }
 
-    if (!cfg.hasServiceRole) {
-      return res.status(503).json({
-        error:
-          "Apply supabase/migrations/20261205_customer_completion.sql in Supabase SQL Editor (or set SUPABASE_SERVICE_ROLE_KEY in .env) to enable checkout.",
+    if (parsed.paymentMethod === "RAZORPAY_UPI" && createdOrder) {
+      const serviceClient = createServerSupabaseClient();
+      const amountPaise = Number(createdOrder.total_paise ?? quote.totalPaise);
+      const rzpOrder = await createRazorpayOrder({
+        amountPaise,
+        currency: "INR",
+        receipt: orderNumber,
+        notes: {
+          orderNumber,
+          orderId: String(createdOrder.id),
+        },
+      });
+
+      const { error: txErr } = await serviceClient.from("payment_transactions").insert({
+        order_id: createdOrder.id,
+        customer_id: authUser?.id ?? null,
+        provider: "razorpay",
+        payment_method: "RAZORPAY_UPI",
+        provider_order_id: rzpOrder.id,
+        amount_paise: amountPaise,
+        currency: "INR",
+        status: "PENDING",
+      });
+
+      if (txErr) {
+        return res.status(500).json({
+          error:
+            "Apply supabase/migrations/20261207_phase5_payments_invoicing.sql before creating Razorpay transactions.",
+        });
+      }
+
+      return res.status(201).json({
+        order: createdOrder,
+        receiptToken: outReceiptToken,
+        razorpay: {
+          keyId: rzp.keyIdPublic,
+          orderId: rzpOrder.id,
+          amountPaise,
+          currency: rzpOrder.currency,
+          enabledMethods: rzp.enabledMethods,
+        },
       });
     }
 
+    return res.status(201).json({ order: createdOrder, receiptToken: outReceiptToken });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+storeRouter.post("/payments/razorpay/verify", async (req, res, next) => {
+  try {
+    const body = razorpayVerifySchema.parse(req.body);
+    const cfg = getSupabaseConfig();
+    if (!cfg.hasServiceRole || !getRazorpayConfig().isConfigured) {
+      return res.status(503).json({ error: "Razorpay verification is not configured on the server." });
+    }
+
+    const authUser = await resolveAuthFromRequest(req);
     const serviceClient = createServerSupabaseClient();
-    const orderItems = quote.items.map((item) => ({
-      variant_id: item.variantId,
-      title_snapshot: `${item.productName} — ${item.variantLabel}`,
-      unit_price_paise: item.unitPricePaise,
-      quantity: item.quantity,
-      line_total_paise: item.lineTotalPaise,
-    }));
 
-    const { data: createdOrder, error: orderErr } = await serviceClient
+    const { data: order } = await serviceClient
       .from("orders")
-      .insert({
-        order_number: orderNumber,
-        customer_id: authUser?.id ?? null,
-        branch_id: parsed.branchId ?? null,
-        customer_name: parsed.customerName,
-        customer_phone: parsed.customerPhone,
-        customer_email: parsed.customerEmail || authUser?.email || null,
-        delivery_address:
-          parsed.fulfillmentType === "LOCAL_DELIVERY" ? parsed.deliveryAddress ?? null : null,
-        delivery_postal:
-          parsed.fulfillmentType === "LOCAL_DELIVERY" ? parsed.deliveryPostal ?? null : null,
-        fulfillment_type: parsed.fulfillmentType,
-        status: "PLACED",
-        payment_method: parsed.paymentMethod,
-        payment_status: "PENDING",
-        is_party_order: parsed.isPartyOrder,
-        requested_for: parsed.requestedFor ? new Date(parsed.requestedFor).toISOString() : null,
-        gift_note: parsed.giftNote || null,
-        subtotal_paise: quote.subtotalPaise,
-        tax_paise: quote.taxPaise,
-        delivery_fee_paise: quote.deliveryFeePaise,
-        total_paise: quote.totalPaise,
-      })
-      .select("id, order_number, status, fulfillment_type, payment_method, payment_status, subtotal_paise, tax_paise, delivery_fee_paise, total_paise")
-      .single();
+      .select("id, order_number, customer_id, status, payment_status, total_paise, receipt_access_token_hash")
+      .eq("order_number", body.orderNumber)
+      .maybeSingle();
 
-    if (orderErr || !createdOrder) {
-      return res.status(500).json({ error: "Failed to record order." });
+    if (!order) {
+      return res.status(404).json({ error: "Order not found." });
     }
 
-    const { error: itemsErr } = await serviceClient
-      .from("order_items")
-      .insert(orderItems.map((oi) => ({ ...oi, order_id: createdOrder.id })));
+    const ownsViaAccount = Boolean(authUser && order.customer_id === authUser.id);
+    const tokenHash = order.receipt_access_token_hash as string | null | undefined;
+    const ownsViaToken = Boolean(body.receiptToken && tokenHash && sha256Hex(body.receiptToken) === tokenHash);
 
-    if (itemsErr) {
-      await serviceClient.from("orders").delete().eq("id", createdOrder.id);
-      return res.status(500).json({ error: "Failed to record order items; order rolled back." });
+    if (!ownsViaAccount && !ownsViaToken) {
+      return res.status(403).json({ error: "You are not authorized to verify payment for this order." });
     }
 
-    const { error: histErr } = await serviceClient.from("order_status_history").insert({
-      order_id: createdOrder.id,
-      from_status: null,
-      to_status: "PLACED",
-      actor_id: authUser?.id ?? null,
-      note: "Order placed by customer",
+    const { data: tx } = await serviceClient
+      .from("payment_transactions")
+      .select("id, provider_order_id, amount_paise, currency, status")
+      .eq("order_id", order.id)
+      .eq("provider_order_id", body.razorpayOrderId)
+      .maybeSingle();
+
+    if (!tx || !tx.provider_order_id) {
+      return res.status(404).json({ error: "Matching Razorpay order attempt was not found." });
+    }
+
+    const validSig = verifyRazorpayCheckoutSignature({
+      razorpayOrderId: tx.provider_order_id as string,
+      razorpayPaymentId: body.razorpayPaymentId,
+      razorpaySignature: body.razorpaySignature,
     });
 
-    if (histErr) {
-      await serviceClient.from("orders").delete().eq("id", createdOrder.id);
-      return res.status(500).json({ error: "Failed to record initial order status." });
+    if (!validSig) {
+      return res.status(400).json({ error: "Invalid Razorpay payment signature." });
     }
 
-    return res.status(201).json({ order: createdOrder, receiptToken: null });
+    const livePayment = await fetchRazorpayPayment(body.razorpayPaymentId);
+    if (
+      livePayment.order_id !== tx.provider_order_id ||
+      livePayment.amount !== tx.amount_paise ||
+      livePayment.currency !== tx.currency
+    ) {
+      return res.status(409).json({
+        error: "Razorpay payment amount, currency, or order association did not match.",
+      });
+    }
+
+    if (livePayment.status === "authorized") {
+      await serviceClient
+        .from("payment_transactions")
+        .update({
+          provider_payment_id: livePayment.id,
+          provider_signature_verified: true,
+          status: "AUTHORIZED",
+          verified_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", tx.id);
+
+      await serviceClient
+        .from("orders")
+        .update({ payment_status: "AUTHORIZED", updated_at: new Date().toISOString() })
+        .eq("id", order.id)
+        .eq("payment_status", "PENDING");
+
+      return res.status(202).json({
+        verified: false,
+        paymentStatus: "AUTHORIZED",
+        message: "Payment is authorized and awaiting capture confirmation from Razorpay.",
+      });
+    }
+
+    if (livePayment.status !== "captured") {
+      return res.status(409).json({
+        error: `Payment is currently '${livePayment.status}' and cannot be marked paid.`,
+      });
+    }
+
+    await serviceClient
+      .from("payment_transactions")
+      .update({
+        provider_payment_id: livePayment.id,
+        provider_signature_verified: true,
+        status: "PAID",
+        verified_at: new Date().toISOString(),
+        captured_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", tx.id);
+
+    await serviceClient
+      .from("orders")
+      .update({
+        payment_status: "PAID",
+        status: order.status === "PLACED" ? "CONFIRMED" : order.status,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", order.id);
+
+    return res.json({
+      verified: true,
+      paymentStatus: "PAID",
+      orderStatus: order.status === "PLACED" ? "CONFIRMED" : order.status,
+    });
   } catch (err) {
     return next(err);
   }

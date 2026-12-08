@@ -164,6 +164,7 @@ export const checkoutSchema = z
     branchId: z.string().trim().min(1).optional().nullable(),
     deliveryAddress: z.string().trim().max(400).optional().nullable(),
     deliveryPostal: z.string().trim().max(24).optional().nullable(),
+    customerState: z.string().trim().max(80).optional().nullable(),
     paymentMethod: z.enum(["CASH_ON_PICKUP", "CASH_ON_DELIVERY", "RAZORPAY_UPI"]),
     isPartyOrder: z.boolean().default(false),
     requestedFor: z.string().trim().optional().nullable(),
@@ -223,8 +224,32 @@ export const quoteSchema = z.object({
   fulfillmentType: z.enum(["PICKUP", "LOCAL_DELIVERY"]).default("PICKUP"),
   branchId: z.string().trim().min(1).optional().nullable(),
   deliveryPostal: z.string().trim().max(24).optional().nullable(),
+  customerState: z.string().trim().max(80).optional().nullable(),
   isPartyOrder: z.boolean().default(false),
   requestedFor: z.string().trim().optional().nullable(),
+});
+
+export const razorpayVerifySchema = z.object({
+  orderNumber: z.string().trim().min(3).max(64),
+  razorpayOrderId: z.string().trim().min(6).max(100),
+  razorpayPaymentId: z.string().trim().min(6).max(100),
+  razorpaySignature: z.string().trim().min(16).max(256),
+  receiptToken: z.string().trim().max(256).optional().nullable(),
+});
+
+export const adminRefundSchema = z.object({
+  amountPaise: z.number().int().positive().optional(),
+  reason: z.string().trim().min(3).max(240),
+  idempotencyKey: z.string().trim().min(6).max(120),
+});
+
+export const taxRateSchema = z.object({
+  code: z.string().trim().min(2).max(40),
+  description: z.string().trim().min(2).max(160),
+  hsnSacCode: z.string().trim().max(20).optional().nullable(),
+  rateBps: z.number().int().min(0).max(2800),
+  isExempt: z.boolean().default(false),
+  isActive: z.boolean().default(true),
 });
 
 export const reviewCreateSchema = z.object({

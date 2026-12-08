@@ -45,6 +45,7 @@ export function CheckoutPage() {
   const [giftNote, setGiftNote] = useState("");
   const [couponDraft, setCouponDraft] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
+  const [paymentChoice, setPaymentChoice] = useState<"CASH" | "RAZORPAY_UPI">("CASH");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,6 +102,7 @@ export function CheckoutPage() {
     couponCode: appliedCoupon,
     fulfillmentType,
     branchId: branchId || null,
+    deliveryPostal,
     isPartyOrder,
     requestedFor,
   });
@@ -132,11 +134,19 @@ export function CheckoutPage() {
       setError(quote.couponError);
       return;
     }
+    if (quote?.deliveryError) {
+      setError(quote.deliveryError);
+      return;
+    }
 
     setSubmitting(true);
     try {
       const paymentMethod =
-        fulfillmentType === "PICKUP" ? "CASH_ON_PICKUP" : "CASH_ON_DELIVERY";
+        paymentChoice === "RAZORPAY_UPI"
+          ? "RAZORPAY_UPI"
+          : fulfillmentType === "PICKUP"
+            ? "CASH_ON_PICKUP"
+            : "CASH_ON_DELIVERY";
       const res = await fetch("/api/store/checkout", {
         method: "POST",
         headers: {
@@ -163,16 +173,106 @@ export function CheckoutPage() {
         error?: string;
         order?: { order_number: string };
         receiptToken?: string | null;
+        razorpay?: {
+          keyId: string;
+          orderId: string;
+          amountPaise: number;
+          currency: string;
+        };
       };
       if (!res.ok || !payload.order) {
         setError(payload.error ?? "Unable to place order.");
         return;
       }
-      clearCart();
+
       const tokenQs = payload.receiptToken
         ? `?token=${encodeURIComponent(payload.receiptToken)}`
         : "";
-      navigate(`/orders/${payload.order.order_number}${tokenQs}`);
+      const receiptDest = `/orders/${payload.order.order_number}${tokenQs}`;
+
+      if (paymentMethod === "RAZORPAY_UPI" && payload.razorpay) {
+        const scriptOk = await new Promise<boolean>((resolve) => {
+          if ((window as unknown as { Razorpay?: unknown }).Razorpay) {
+            resolve(true);
+            return;
+          }
+          const s = document.createElement("script");
+          s.src = "https://checkout.razorpay.com/v1/checkout.js";
+          s.async = true;
+          s.onload = () => resolve(true);
+          s.onerror = () => resolve(false);
+          document.body.appendChild(s);
+        });
+
+        const RazorpayCtor = (
+          window as unknown as {
+            Razorpay?: new (opts: Record<string, unknown>) => { open: () => void };
+          }
+        ).Razorpay;
+
+        if (!scriptOk || !RazorpayCtor) {
+          setError("Could not load Razorpay Checkout script. Open your order receipt to retry.");
+          navigate(receiptDest);
+          return;
+        }
+
+        const rzp = new RazorpayCtor({
+          key: payload.razorpay.keyId,
+          amount: payload.razorpay.amountPaise,
+          currency: payload.razorpay.currency,
+          name: "The Fruit Cup",
+          description: `Order #${payload.order.order_number}`,
+          order_id: payload.razorpay.orderId,
+          prefill: {
+            name: customerName,
+            email: customerEmail || undefined,
+            contact: customerPhone,
+          },
+          handler: async (resp: {
+            razorpay_payment_id: string;
+            razorpay_order_id: string;
+            razorpay_signature: string;
+          }) => {
+            try {
+              const verifyRes = await fetch("/api/store/payments/razorpay/verify", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+                },
+                body: JSON.stringify({
+                  orderNumber: payload.order!.order_number,
+                  razorpayOrderId: resp.razorpay_order_id,
+                  razorpayPaymentId: resp.razorpay_payment_id,
+                  razorpaySignature: resp.razorpay_signature,
+                  receiptToken: payload.receiptToken ?? null,
+                }),
+              });
+              if (verifyRes.ok) {
+                clearCart();
+                navigate(receiptDest);
+                return;
+              }
+              const vErr = (await verifyRes.json().catch(() => ({}))) as { error?: string };
+              setError(vErr.error ?? "Payment verification pending. Check your order receipt.");
+              navigate(receiptDest);
+            } catch {
+              setError("Payment callback could not reach verification server.");
+              navigate(receiptDest);
+            }
+          },
+          modal: {
+            ondismiss: () => {
+              setError("Payment window closed before completion. You can retry or place a cash order.");
+            },
+          },
+        });
+        rzp.open();
+        return;
+      }
+
+      clearCart();
+      navigate(receiptDest);
     } finally {
       setSubmitting(false);
     }
@@ -431,14 +531,38 @@ export function CheckoutPage() {
           />
         </section>
 
-        <section className="rounded-[var(--radius-md)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-5 text-sm">
+        <section className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-5 text-sm">
           <h2 className="font-serif text-lg font-bold text-[var(--brand-green-900)]">
             4. Payment Method
           </h2>
-          <p className="mt-2 font-semibold text-[var(--brand-green-900)]">
-            {fulfillmentType === "PICKUP" ? "Cash on Pickup" : "Cash on Delivery"} (Razorpay UPI
-            activates in Phase 5)
-          </p>
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 font-semibold text-[var(--brand-green-900)]">
+              <input
+                type="radio"
+                name="paymentChoice"
+                checked={paymentChoice === "CASH"}
+                onChange={() => setPaymentChoice("CASH")}
+              />
+              {fulfillmentType === "PICKUP" ? "Cash on Pickup" : "Cash on Delivery"}
+            </label>
+            <label
+              className={`flex items-center gap-2 font-semibold ${
+                quote?.razorpay?.isConfigured
+                  ? "text-[var(--brand-green-900)]"
+                  : "text-[var(--ink-secondary)]"
+              }`}
+            >
+              <input
+                type="radio"
+                name="paymentChoice"
+                disabled={!quote?.razorpay?.isConfigured}
+                checked={paymentChoice === "RAZORPAY_UPI"}
+                onChange={() => setPaymentChoice("RAZORPAY_UPI")}
+              />
+              Razorpay UPI / Online Checkout{" "}
+              {!quote?.razorpay?.isConfigured && "(Awaiting Razorpay keys on server)"}
+            </label>
+          </div>
         </section>
       </div>
 

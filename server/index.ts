@@ -5,10 +5,12 @@ import express, { type NextFunction, type Request, type Response } from "express
 import cors from "cors";
 import { ZodError } from "zod";
 import { resolveAuthFromRequest } from "./auth.js";
+import { isAllowedOrigin } from "./config/origin.js";
 import { getSupabaseConfig } from "./supabase.js";
 import { storeRouter } from "./routes/store.js";
 import { adminRouter } from "./routes/admin.js";
 import { staffRouter } from "./routes/staff.js";
+import { webhookRouter } from "./routes/webhooks.js";
 
 if (existsSync(".env")) {
   process.loadEnvFile(".env");
@@ -16,7 +18,18 @@ if (existsSync(".env")) {
 
 export const app = express();
 
-app.use(cors());
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (isAllowedOrigin(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Origin not allowed by CORS policy."));
+    },
+  }),
+);
+// Mount Razorpay webhook raw body parser BEFORE express.json() to preserve exact signature bytes.
+app.use("/api/webhooks", express.raw({ type: "application/json", limit: "2mb" }), webhookRouter);
 app.use(express.json({ limit: "8mb" }));
 app.use("/uploads", express.static(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/uploads")));
 

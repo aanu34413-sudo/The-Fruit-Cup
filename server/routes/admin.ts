@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { mapRoleKeysToAppRole, requirePermission, type AuthenticatedRequest } from "../auth.js";
 import {
   adminAssignDeliverySchema,
+  adminRefundSchema,
   adminStaffAssignSchema,
   adminStaffStatusUpdateSchema,
   branchSchema,
@@ -17,9 +18,11 @@ import {
   productSchema,
   productUpdateSchema,
   storeSettingsSchema,
+  taxRateSchema,
   variantSchema,
 } from "../schemas.js";
 import { createServerSupabaseClient, getSupabaseConfig } from "../supabase.js";
+import { createRazorpayRefund, getRazorpayConfig } from "../services/razorpay.js";
 import {
   assertEffectivePermission,
   getRoleDefaultPermissions,
@@ -868,6 +871,221 @@ adminRouter.delete("/staff/:userId", requirePermission("staff:manage"), async (r
       userId,
       message: "Staff access revoked. Historical orders and audit logs remain preserved.",
     });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+adminRouter.get("/payments", requirePermission("orders:read_all"), async (req: AuthenticatedRequest, res) => {
+  const supabase = getClient(req);
+  const rzp = getRazorpayConfig();
+
+  const [txRes, refundRes] = await Promise.all([
+    supabase
+      .from("payment_transactions")
+      .select(
+        "id, order_id, customer_id, provider, payment_method, provider_order_id, provider_payment_id, amount_paise, currency, status, verified_at, captured_at, created_at, order:orders(order_number, customer_name, customer_phone), refunds:payment_refunds(id, provider_refund_id, amount_paise, reason, status, created_at)",
+      )
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase.from("payment_refunds").select("id, status").limit(1),
+  ]);
+
+  if (txRes.error) {
+    return res.json({
+      paymentsSchemaReady: false,
+      razorpayConfig: {
+        isConfigured: rzp.isConfigured,
+        isLiveMode: rzp.isLiveMode,
+        keyIdMasked: rzp.keyIdMasked,
+        hasWebhookSecret: rzp.hasWebhookSecret,
+        enabledMethods: rzp.enabledMethods,
+      },
+      transactions: [],
+    });
+  }
+
+  const maskedTransactions = (txRes.data ?? []).map((tx) => {
+    const orderObj = Array.isArray(tx.order) ? tx.order[0] : tx.order;
+    const phone = typeof orderObj?.customer_phone === "string" ? orderObj.customer_phone : "";
+    const maskedPhone = phone.length >= 4 ? `***${phone.slice(-4)}` : "";
+    return {
+      ...tx,
+      order: orderObj
+        ? {
+            order_number: orderObj.order_number,
+            customer_name: orderObj.customer_name,
+            customer_phone_masked: maskedPhone,
+          }
+        : null,
+    };
+  });
+
+  return res.json({
+    paymentsSchemaReady: !refundRes.error,
+    razorpayConfig: {
+      isConfigured: rzp.isConfigured,
+      isLiveMode: rzp.isLiveMode,
+      keyIdMasked: rzp.keyIdMasked,
+      hasWebhookSecret: rzp.hasWebhookSecret,
+      enabledMethods: rzp.enabledMethods,
+    },
+    transactions: maskedTransactions,
+  });
+});
+
+adminRouter.post(
+  "/payments/:transactionId/refund",
+  requirePermission("payments:refund"),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const body = adminRefundSchema.parse(req.body);
+      const rzp = getRazorpayConfig();
+      if (!rzp.isConfigured) {
+        return res.status(503).json({ error: "Razorpay credentials are not configured on the server." });
+      }
+
+      const supabase = getClient(req);
+      const { data: existingIdem } = await supabase
+        .from("payment_refunds")
+        .select("*")
+        .eq("idempotency_key", body.idempotencyKey)
+        .maybeSingle();
+
+      if (existingIdem) {
+        return res.json({ refund: existingIdem, deduplicated: true });
+      }
+
+      const { data: tx } = await supabase
+        .from("payment_transactions")
+        .select("id, order_id, provider, provider_payment_id, amount_paise, status")
+        .eq("id", req.params.transactionId)
+        .maybeSingle();
+
+      if (!tx) {
+        return res.status(404).json({ error: "Payment transaction not found." });
+      }
+      if (tx.provider !== "razorpay" || !tx.provider_payment_id) {
+        return res.status(400).json({ error: "Only verified Razorpay payments can be refunded here." });
+      }
+      if (tx.status !== "PAID" && tx.status !== "PARTIALLY_REFUNDED") {
+        return res.status(409).json({ error: `Cannot refund payment in status '${tx.status}'.` });
+      }
+
+      const { data: priorRefunds } = await supabase
+        .from("payment_refunds")
+        .select("amount_paise, status")
+        .eq("payment_transaction_id", tx.id)
+        .in("status", ["PENDING", "PROCESSED"]);
+
+      const alreadyCommitted = (priorRefunds ?? []).reduce(
+        (sum, r) => sum + ((r.amount_paise as number) ?? 0),
+        0,
+      );
+      const remainingPaise = (tx.amount_paise as number) - alreadyCommitted;
+      const refundAmountPaise = body.amountPaise ?? remainingPaise;
+
+      if (refundAmountPaise <= 0 || refundAmountPaise > remainingPaise) {
+        return res.status(400).json({
+          error: `Requested refund exceeds remaining refundable balance (${remainingPaise} paise).`,
+        });
+      }
+
+      const rzpRefund = await createRazorpayRefund({
+        paymentId: tx.provider_payment_id as string,
+        amountPaise: refundAmountPaise,
+        notes: {
+          reason: body.reason,
+          actorId: req.authUser?.id ?? "admin",
+        },
+      });
+
+      const refundStatus = rzpRefund.status === "processed" ? "PROCESSED" : "PENDING";
+      const { data: insertedRefund, error: refErr } = await supabase
+        .from("payment_refunds")
+        .insert({
+          payment_transaction_id: tx.id,
+          order_id: tx.order_id,
+          provider_refund_id: rzpRefund.id,
+          idempotency_key: body.idempotencyKey,
+          amount_paise: refundAmountPaise,
+          reason: body.reason,
+          status: refundStatus,
+          actor_id: req.authUser?.id ?? null,
+        })
+        .select("*")
+        .single();
+
+      if (refErr) {
+        return res.status(500).json({ error: refErr.message });
+      }
+
+      if (refundStatus === "PROCESSED") {
+        const isFull = alreadyCommitted + refundAmountPaise >= (tx.amount_paise as number);
+        await supabase
+          .from("payment_transactions")
+          .update({
+            status: isFull ? "REFUNDED" : "PARTIALLY_REFUNDED",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", tx.id);
+
+        if (isFull) {
+          await supabase
+            .from("orders")
+            .update({ payment_status: "REFUNDED", updated_at: new Date().toISOString() })
+            .eq("id", tx.order_id);
+        }
+      }
+
+      await writeAdminAuditLog(supabase, req.authUser?.id, "PAYMENT_REFUND_REQUESTED", "payment", tx.id, {
+        refundId: rzpRefund.id,
+        amountPaise: refundAmountPaise,
+        status: refundStatus,
+      });
+
+      return res.status(201).json({ refund: insertedRefund });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+adminRouter.get("/tax-rates", requirePermission("settings:write"), async (req: AuthenticatedRequest, res) => {
+  const supabase = getClient(req);
+  const { data, error } = await supabase
+    .from("tax_rates")
+    .select("*")
+    .order("rate_bps", { ascending: true });
+  if (error) {
+    return res.json({ taxRatesSchemaReady: false, taxRates: [] });
+  }
+  return res.json({ taxRatesSchemaReady: true, taxRates: data ?? [] });
+});
+
+adminRouter.post("/tax-rates", requirePermission("settings:write"), async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const body = taxRateSchema.parse(req.body);
+    const supabase = getClient(req);
+    const { data, error } = await supabase
+      .from("tax_rates")
+      .upsert(
+        {
+          code: body.code.toUpperCase(),
+          description: body.description,
+          hsn_sac_code: body.hsnSacCode ?? null,
+          rate_bps: body.rateBps,
+          is_exempt: body.isExempt,
+          is_active: body.isActive,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "code" },
+      )
+      .select("*")
+      .single();
+
+    if (error) return res.status(400).json({ error: error.message });
+    return res.status(201).json({ taxRate: data });
   } catch (err) {
     return next(err);
   }

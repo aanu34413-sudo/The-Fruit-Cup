@@ -239,11 +239,15 @@ export function ProductDetailPage() {
         Back to menu
       </Link>
 
-      <div className="grid gap-8 rounded-[var(--radius-lg)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-6 sm:p-8 lg:grid-cols-12">
+      <div className="grid gap-8 rounded-[var(--radius-lg)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-6 shadow-[var(--shadow-card)] sm:p-8 lg:grid-cols-12">
         <div className="space-y-3 lg:col-span-5">
-          <div className="relative aspect-square overflow-hidden rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
+          <div className="group relative aspect-square overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-warm)] bg-[var(--surface-subtle)]">
             {displayedImage ? (
-              <img src={displayedImage} alt={product.name} className="h-full w-full object-cover" />
+              <img
+                src={displayedImage}
+                alt={product.name}
+                className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+              />
             ) : (
               <div className="flex h-full items-center justify-center p-6 text-center text-sm text-[var(--ink-secondary)]">
                 Product photo pending in Admin

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/utils/supabase";
+import { buildAuthRedirectUrl } from "@/utils/appUrl";
 import type { Role } from "@/modules/auth/permissions";
 
 export interface AuthUser {
@@ -102,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!supabase) throw new Error("Supabase client is not configured in .env.");
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { emailRedirectTo: `${window.location.origin}${redirectPath}` },
+      options: { emailRedirectTo: buildAuthRedirectUrl(redirectPath) },
     });
     if (error) throw new Error(error.message);
   }
@@ -110,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function sendPasswordSetupEmail(email: string, redirectPath = "/staff") {
     if (!supabase) throw new Error("Supabase client is not configured in .env.");
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}${redirectPath}`,
+      redirectTo: buildAuthRedirectUrl(redirectPath),
     });
     if (error) throw new Error(error.message);
   }

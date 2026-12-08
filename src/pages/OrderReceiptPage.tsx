@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Clock } from "lucide-react";
+import { CheckCircle2, Clock, Printer } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { formatPaise } from "@/utils/currency";
 
@@ -125,13 +125,25 @@ export function OrderReceiptPage() {
           </span>
         </div>
 
-        <h1 className="mt-4 font-serif text-3xl font-bold text-[var(--brand-green-900)]">
-          Order Receipt
-        </h1>
-        <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-          {order.fulfillment_type} &bull; {order.payment_method} ({order.payment_status})
-          {order.branch?.name ? ` • ${order.branch.name}` : ""}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="mt-4 font-serif text-3xl font-bold text-[var(--brand-green-900)]">
+              {order.tax_paise > 0 ? "Tax Invoice / Order Receipt" : "Order Receipt (Non-Tax)"}
+            </h1>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+              {order.fulfillment_type} &bull; {order.payment_method} ({order.payment_status})
+              {order.branch?.name ? ` • ${order.branch.name}` : ""}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="print:hidden inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--brand-green-700)] bg-[var(--surface-canvas)] px-4 py-2 text-xs font-semibold text-[var(--brand-green-900)] hover:bg-[var(--surface-tint-green)]"
+          >
+            <Printer className="h-4 w-4" aria-hidden="true" />
+            Print / Save PDF
+          </button>
+        </div>
 
         {order.is_party_order && (
           <p className="mt-2 text-xs font-semibold text-[var(--fruit-berry)]">

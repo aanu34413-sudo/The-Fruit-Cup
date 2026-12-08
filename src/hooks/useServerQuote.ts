@@ -22,12 +22,22 @@ export interface ServerQuote {
   couponCodeApplied: string | null;
   couponError: string | null;
   taxPaise: number;
+  cgstPaise?: number;
+  sgstPaise?: number;
+  igstPaise?: number;
   deliveryFeePaise: number;
+  deliveryTaxPaise?: number;
   totalPaise: number;
   taxConfigured: boolean;
+  documentKind?: "NON_TAX_RECEIPT" | "TAX_INVOICE";
   deliveryFeeConfigured: boolean;
+  deliveryError?: string | null;
   partyLeadError: string | null;
   hasUnavailableItems: boolean;
+  razorpay?: {
+    isConfigured: boolean;
+    enabledMethods: string[];
+  };
   settings?: {
     city: string | null;
     country: string | null;
@@ -41,6 +51,8 @@ interface UseServerQuoteParams {
   couponCode?: string;
   fulfillmentType?: "PICKUP" | "LOCAL_DELIVERY";
   branchId?: string | null;
+  deliveryPostal?: string;
+  customerState?: string;
   isPartyOrder?: boolean;
   requestedFor?: string;
 }
@@ -50,6 +62,8 @@ export function useServerQuote({
   couponCode = "",
   fulfillmentType = "PICKUP",
   branchId = null,
+  deliveryPostal = "",
+  customerState = "",
   isPartyOrder = false,
   requestedFor = "",
 }: UseServerQuoteParams) {
@@ -77,6 +91,8 @@ export function useServerQuote({
           couponCode: couponCode.trim() || null,
           fulfillmentType,
           branchId: branchId || null,
+          deliveryPostal: deliveryPostal.trim() || null,
+          customerState: customerState.trim() || null,
           isPartyOrder,
           requestedFor: requestedFor || null,
         }),
@@ -101,7 +117,7 @@ export function useServerQuote({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [items, itemsKey, couponCode, fulfillmentType, branchId, isPartyOrder, requestedFor]);
+  }, [items, itemsKey, couponCode, fulfillmentType, branchId, deliveryPostal, customerState, isPartyOrder, requestedFor]);
 
   return {
     quote: items.length === 0 ? null : quote,

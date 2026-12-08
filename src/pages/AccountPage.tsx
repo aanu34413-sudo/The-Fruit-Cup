@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Heart, LogOut, MapPin, Package, Trash2, User } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/utils/supabase";
+import { buildAuthRedirectUrl } from "@/utils/appUrl";
 import { formatPaise } from "@/utils/currency";
 
 interface AddressRow {
@@ -149,7 +150,7 @@ export function AccountPage() {
       return;
     }
     await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/account`,
+      redirectTo: buildAuthRedirectUrl("/account"),
     });
     setResetMessage("If an account exists for that email, a password reset link has been sent.");
   }

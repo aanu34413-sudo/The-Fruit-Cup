@@ -1,50 +1,72 @@
 /*
- * The Fruit Cup — Reconciled Design Tokens (DEC-10)
- * Fresh & natural leafy green + warm cream canvas + bright fruit accents.
+ * The Fruit Cup — Luxury Botanical & Editorial Design Tokens
+ * Inspired by deep forest green + warm ivory/cream + champagne gold + fruit accents.
  * Contrast targets: WCAG 2.2 AA for text, controls, and focus indicators.
  */
 
 :root {
-  /* Cream / Paper Surfaces */
-  --surface-canvas: #fcf9f2;       /* Warm natural cream background */
-  --surface-subtle: #f3ede0;       /* Soft oat/cream panel */
-  --surface-card: #fffdf8;         /* Elevated card surface */
-  --surface-tint-green: #e7f2e8;   /* Soft mint/leaf tint for active chips & banners */
+  /* Ivory / Warm Cream Surfaces */
+  --surface-canvas: #fbf6ee;
+  --surface-subtle: #f5ede0;
+  --surface-card: #fffdf9;
+  --surface-tint-green: #e7efe5;
+  --surface-champagne: #ebdfcc;
 
-  /* Leafy Green Brand & Interactive Primaries */
-  --brand-green-900: #164024;      /* Deep leafy green text & strong headings */
-  --brand-green-700: #1f5c34;      /* Primary CTA & brand accent (>= 7:1 contrast with white) */
-  --brand-green-800: #174627;      /* Hover / pressed primary CTA */
-  --brand-green-200: #b9d7be;      /* Subtle green border */
+  /* Deep Botanical Forest Green Primaries */
+  --brand-green-900: #1c2618;
+  --brand-green-700: #243020;
+  --brand-green-800: #3a4a33;
+  --brand-green-400: #7a8b62;
+  --brand-green-200: #d0dbc9;
 
-  /* Ink / Text */
-  --ink-primary: #1c281f;          /* Main readable body text */
-  --ink-secondary: #4a594e;        /* Muted labels & metadata (>= 4.5:1 on cream) */
-  --border-warm: #dfd7c5;          /* Card & divider lines */
+  /* Warm Gold & Fruit Accents */
+  --gold-500: #c9a15b;
+  --gold-400: #ddb878;
+  --gold-700: #8c6a2b;
+  --fruit-berry: #b84a45;
+  --fruit-mango: #b7822a;
+  --fruit-mango-bg: #fbf0da;
+  --fruit-kiwi: #4f7a4a;
+  --blush-300: #e9b5ae;
 
-  /* Bright Fruit Accents (sparingly for seasonal, badges, and highlights) */
-  --fruit-berry: #b8293d;          /* Strawberry red accent / error-adjacent emphasis */
-  --fruit-mango: #d98218;          /* Mango/orange warm highlight */
-  --fruit-mango-bg: #fff3db;       /* Soft mango badge fill */
-  --fruit-kiwi: #4d8b31;           /* Kiwi fresh green indicator */
+  /* Category Warm Tiles */
+  --tile-floral: #e8cfc3;
+  --tile-woody: #dcccb2;
+  --tile-amber: #ebd9c3;
+  --tile-fresh: #dce2c8;
+
+  /* Editorial Ink & Borders */
+  --ink-primary: #2b261f;
+  --ink-secondary: #5e564a;
+  --ink-muted: #8a8070;
+  --border-warm: #e6dac7;
 
   /* Semantic Feedback */
-  --status-success-fg: #1b5e34;
-  --status-success-bg: #e3f4e8;
-  --status-warning-fg: #7a4604;
-  --status-warning-bg: #fff2d6;
-  --status-danger-fg: #9c1f2e;
-  --status-danger-bg: #fde8eb;
+  --status-success-fg: #244a29;
+  --status-success-bg: #e7f2e8;
+  --status-warning-fg: #7a4c0b;
+  --status-warning-bg: #fdf1da;
+  --status-danger-fg: #9c2b26;
+  --status-danger-bg: #fbe9e7;
 
   /* Focus Ring */
-  --focus-ring: #1f5c34;
+  --focus-ring: #243020;
 
-  /* Radii & Motion */
-  --radius-sm: 0.5rem;
-  --radius-md: 0.875rem;
-  --radius-lg: 1.25rem;
+  /* Typography */
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-script: "Pinyon Script", Georgia, cursive;
+
+  /* Shadows, Radii & Motion */
+  --shadow-card: 0 8px 24px rgba(43, 38, 31, 0.06);
+  --shadow-card-hover: 0 18px 42px rgba(36, 48, 32, 0.13);
+  --shadow-glow-gold: 0 0 0 3px rgba(201, 161, 91, 0.28);
+  --radius-sm: 0.625rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.75rem;
   --radius-pill: 9999px;
-  --transition-fast: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

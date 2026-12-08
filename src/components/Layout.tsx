@@ -36,31 +36,37 @@ export function Layout({ children }: { children: ReactNode }) {
         Skip to main content
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-[var(--border-warm)] bg-[var(--surface-card)]/95 backdrop-blur-xs">
-        <div className="bg-[var(--brand-green-900)] px-4 py-2 text-center text-xs font-medium text-white sm:text-sm">
-          The Fruit Cup &bull; Fresh Fruit Cups, Dry Fruits, Parfaits &amp; Drinks (Pickup &amp; Local Delivery)
+      <header className="sticky top-0 z-40 border-b border-[var(--border-warm)] bg-[var(--surface-canvas)]/90 backdrop-blur-md transition-colors duration-300">
+        <div className="bg-[var(--brand-green-900)] px-4 py-2 text-center text-[11px] font-medium tracking-[0.16em] uppercase text-[#FBF6EE] sm:text-xs">
+          <span>The Fruit Cup</span>
+          <span className="mx-2 text-[var(--gold-400)]">&bull;</span>
+          <span>Fresh Fruit Cups, Dry Fruits, Parfaits &amp; Drinks</span>
+          <span className="hidden sm:inline">
+            <span className="mx-2 text-[var(--gold-400)]">&bull;</span>
+            Pickup &amp; Local Delivery
+          </span>
         </div>
 
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-          <Link to="/" className="flex min-h-11 items-center gap-3 rounded-xl pr-2">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+          <Link to="/" className="group flex min-h-11 items-center gap-3 rounded-xl pr-2">
             <img
               src="/images/fruit-cup-logo.png"
               alt="The Fruit Cup badge"
-              width={44}
-              height={44}
-              className="h-11 w-11 shrink-0 rounded-full border border-[var(--brand-green-200)] bg-white object-contain"
+              width={46}
+              height={46}
+              className="h-11 w-11 shrink-0 rounded-full border border-[var(--gold-400)]/60 bg-white object-contain shadow-xs transition-transform duration-500 group-hover:scale-105"
             />
             <div>
-              <span className="block font-serif text-lg font-bold leading-tight text-[var(--brand-green-900)] sm:text-xl">
+              <span className="block font-serif text-xl font-semibold tracking-tight text-[var(--brand-green-900)] sm:text-2xl">
                 The Fruit Cup
               </span>
-              <span className="block text-xs text-[var(--ink-secondary)]">
-                Dry Fruits, Fruit Cups, Parfaits &amp; Drinks
+              <span className="block text-[11px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                Botanical Kitchen &amp; Pantry
               </span>
             </div>
           </Link>
 
-          <nav aria-label="Primary workspaces" className="hidden items-center gap-1.5 lg:flex">
+          <nav aria-label="Primary workspaces" className="hidden items-center gap-1 lg:flex">
             {NAV_LINKS.map((item) => {
               const Icon = item.icon;
               const isActive = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
@@ -69,13 +75,13 @@ export function Layout({ children }: { children: ReactNode }) {
                   key={item.to}
                   to={item.to}
                   aria-current={isActive ? "page" : undefined}
-                  className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors ${
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-[0.08em] transition-all duration-300 ${
                     isActive
-                      ? "bg-[var(--surface-tint-green)] text-[var(--brand-green-900)] ring-1 ring-[var(--brand-green-200)]"
-                      : "text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+                      ? "bg-[var(--brand-green-700)] text-[#FBF6EE] shadow-xs"
+                      : "text-[var(--ink-primary)] hover:bg-[var(--surface-champagne)]/60 hover:text-[var(--brand-green-900)]"
                   }`}
                 >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   {item.label}
                 </Link>
               );
@@ -86,9 +92,12 @@ export function Layout({ children }: { children: ReactNode }) {
             <Link
               to="/cart"
               aria-label={`Shopping bag with ${itemCount} items`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--brand-green-200)] bg-[var(--surface-canvas)] px-4 py-2 text-sm font-semibold text-[var(--brand-green-900)] hover:bg-[var(--surface-tint-green)]"
+              className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--gold-500)]/50 bg-[var(--surface-card)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--brand-green-900)] shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--gold-700)] hover:bg-[var(--surface-champagne)]/40"
             >
-              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+              <ShoppingBag
+                className="h-4 w-4 text-[var(--gold-700)] transition-transform duration-300 group-hover:scale-110"
+                aria-hidden="true"
+              />
               <span>Bag ({itemCount})</span>
             </Link>
 
@@ -151,53 +160,54 @@ export function Layout({ children }: { children: ReactNode }) {
         )}
       </header>
 
-      <main id="main-content" className="flex-1">
+      <main key={pathname} id="main-content" className="page-enter flex-1">
         {children}
       </main>
 
-      <footer className="mt-16 border-t border-[var(--border-warm)] bg-[var(--surface-subtle)]">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3 lg:px-8">
+      <footer className="mt-20 border-t border-[var(--gold-500)]/30 bg-[var(--brand-green-900)] text-[#FBF6EE]">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-3 lg:px-8">
           <div>
-            <h2 className="font-serif text-lg font-bold text-[var(--brand-green-900)]">
+            <p className="font-script text-2xl text-[var(--gold-400)]">Handcrafted Daily</p>
+            <h2 className="mt-1 font-serif text-2xl font-semibold tracking-tight text-[#FBF6EE]">
               The Fruit Cup
             </h2>
-            <p className="mt-2 max-w-sm text-sm text-[var(--ink-secondary)]">
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#DCCCB2]">
               Single-brand online storefront and physical-shop ordering for dry fruits, fresh fruit
-              cups, parfaits, and drinks.
+              cups, parfaits, and cold-pressed drinks.
             </p>
           </div>
           <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--brand-green-900)]">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--gold-400)]">
               Workspaces
             </h2>
-            <ul className="mt-3 space-y-2 text-sm">
+            <ul className="mt-4 space-y-2.5 text-sm text-[#EBDFCC]">
               <li>
-                <Link to="/" className="hover:underline">
+                <Link to="/" className="transition-colors hover:text-[var(--gold-400)]">
                   Customer Storefront
                 </Link>
               </li>
               <li>
-                <Link to="/account" className="hover:underline">
+                <Link to="/account" className="transition-colors hover:text-[var(--gold-400)]">
                   Customer Account
                 </Link>
               </li>
               <li>
-                <Link to="/admin" className="hover:underline">
+                <Link to="/admin" className="transition-colors hover:text-[var(--gold-400)]">
                   Admin Login &amp; Dashboard
                 </Link>
               </li>
               <li>
-                <Link to="/staff" className="hover:underline">
+                <Link to="/staff" className="transition-colors hover:text-[var(--gold-400)]">
                   Staff Portal
                 </Link>
               </li>
             </ul>
           </div>
           <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--brand-green-900)]">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--gold-400)]">
               Business &amp; Tax Status
             </h2>
-            <p className="mt-3 text-sm text-[var(--ink-secondary)]">
+            <p className="mt-4 text-sm leading-relaxed text-[#DCCCB2]">
               City, shop addresses, delivery fees, and GST invoice details remain configurable in
               Admin Settings until confirmed by the owner.
             </p>

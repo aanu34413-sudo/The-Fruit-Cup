@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ImagePlus, Lock, LogOut, Package, Settings, ShoppingCart, Users } from "lucide-react";
+import { CreditCard, ImagePlus, Lock, LogOut, Package, Settings, ShoppingCart, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { getRoleDefaultPermissions, type Role } from "@/modules/auth/permissions";
 import { formatPaise } from "@/utils/currency";
@@ -67,6 +67,39 @@ interface AdminBranch {
   is_default: boolean;
 }
 
+interface AdminPaymentTransaction {
+  id: string;
+  order_id: string;
+  provider: string;
+  payment_method: string;
+  provider_order_id: string | null;
+  provider_payment_id: string | null;
+  amount_paise: number;
+  currency: string;
+  status: string;
+  created_at: string;
+  order?: {
+    order_number: string;
+    customer_name: string;
+    customer_phone_masked: string;
+  } | null;
+  refunds?: Array<{
+    id: string;
+    provider_refund_id: string | null;
+    amount_paise: number;
+    reason: string | null;
+    status: string;
+  }>;
+}
+
+interface AdminRazorpayStatus {
+  isConfigured: boolean;
+  isLiveMode: boolean;
+  keyIdMasked: string | null;
+  hasWebhookSecret: boolean;
+  enabledMethods: string[];
+}
+
 function resolveMemberRoleKey(member: AdminStaffMember): string {
   const active = (member.user_roles ?? []).find((ur) => ur.is_active !== false && ur.roles?.key);
   return active?.roles?.key ?? "order_staff";
@@ -109,7 +142,12 @@ export function AdminPage() {
   const [magicLinkSent, setMagicLinkSent] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const [tab, setTab] = useState<"catalog" | "orders" | "settings" | "staff">("catalog");
+  const [tab, setTab] = useState<"catalog" | "orders" | "payments" | "settings" | "staff">("catalog");
+  const [paymentTxs, setPaymentTxs] = useState<AdminPaymentTransaction[]>([]);
+  const [paymentsSchemaReady, setPaymentsSchemaReady] = useState(true);
+  const [razorpayStatus, setRazorpayStatus] = useState<AdminRazorpayStatus | null>(null);
+  const [refundReason, setRefundReason] = useState("Customer request");
+  const [refundBusyId, setRefundBusyId] = useState<string | null>(null);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -193,13 +231,36 @@ export function AdminPage() {
     }
   }, [accessToken, user]);
 
+  const loadPayments = useCallback(async () => {
+    if (!accessToken || user?.role !== "ADMIN") return;
+    try {
+      const res = await fetch("/api/admin/payments", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        paymentsSchemaReady?: boolean;
+        razorpayConfig?: AdminRazorpayStatus;
+        transactions?: AdminPaymentTransaction[];
+      };
+      if (typeof data.paymentsSchemaReady === "boolean") {
+        setPaymentsSchemaReady(data.paymentsSchemaReady);
+      }
+      if (data.razorpayConfig) setRazorpayStatus(data.razorpayConfig);
+      setPaymentTxs(data.transactions ?? []);
+    } catch {
+      // Non-blocking secondary tab load
+    }
+  }, [accessToken, user]);
+
   useEffect(() => {
     if (user?.role !== "ADMIN") return;
     const timer = window.setTimeout(() => {
       void loadDashboard();
+      void loadPayments();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [user, loadDashboard]);
+  }, [user, loadDashboard, loadPayments]);
 
   async function adminPost(url: string, method: string, body: unknown, okMsg: string): Promise<boolean> {
     setError(null);
@@ -441,6 +502,7 @@ export function AdminPage() {
         {[
           { id: "catalog", label: "Catalog & Variants", icon: Package },
           { id: "orders", label: "Orders", icon: ShoppingCart },
+          { id: "payments", label: "Payments & Refunds", icon: CreditCard },
           { id: "settings", label: "Settings & Shops", icon: Settings },
           { id: "staff", label: "Staff", icon: Users },
         ].map((item) => {
@@ -1498,6 +1560,136 @@ export function AdminPage() {
                   </li>
                 ))}
               </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "payments" && (
+        <div className="space-y-6">
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-6">
+            <h2 className="font-serif text-xl font-bold text-[var(--brand-green-900)]">
+              Razorpay Server Configuration (Read-Only Status)
+            </h2>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+              API secrets and webhook secrets are stored strictly in server environment variables, never in database rows or browser code.
+            </p>
+            <div className="mt-4 grid gap-3 text-sm sm:grid-cols-4">
+              <div className="rounded-[var(--radius-sm)] border border-[var(--border-warm)] bg-[var(--surface-canvas)] p-3">
+                <p className="text-xs text-[var(--ink-secondary)]">Gateway Status</p>
+                <p className="font-bold">
+                  {razorpayStatus?.isConfigured
+                    ? razorpayStatus.isLiveMode
+                      ? "Configured (Live Mode)"
+                      : "Configured (Test Mode)"
+                    : "Not Configured"}
+                </p>
+              </div>
+              <div className="rounded-[var(--radius-sm)] border border-[var(--border-warm)] bg-[var(--surface-canvas)] p-3">
+                <p className="text-xs text-[var(--ink-secondary)]">Public Key ID</p>
+                <p className="font-mono text-xs font-bold">{razorpayStatus?.keyIdMasked ?? "Unset"}</p>
+              </div>
+              <div className="rounded-[var(--radius-sm)] border border-[var(--border-warm)] bg-[var(--surface-canvas)] p-3">
+                <p className="text-xs text-[var(--ink-secondary)]">Webhook Secret</p>
+                <p className="font-bold">{razorpayStatus?.hasWebhookSecret ? "Configured" : "Missing"}</p>
+              </div>
+              <div className="rounded-[var(--radius-sm)] border border-[var(--border-warm)] bg-[var(--surface-canvas)] p-3">
+                <p className="text-xs text-[var(--ink-secondary)]">Enabled Methods</p>
+                <p className="font-bold">{razorpayStatus?.enabledMethods.join(", ") ?? "upi"}</p>
+              </div>
+            </div>
+          </div>
+
+          {!paymentsSchemaReady && (
+            <div className="rounded-[var(--radius-md)] border border-[var(--fruit-mango)]/40 bg-[var(--fruit-mango-bg)] px-4 py-3 text-sm text-[var(--status-warning-fg)]">
+              <strong>Phase 5 Migration Pending:</strong> Apply{" "}
+              <code>supabase/migrations/20261207_phase5_payments_invoicing.sql</code> in Supabase SQL Editor to enable payment ledgers, webhooks, refunds, and immutable invoices.
+            </div>
+          )}
+
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-serif text-xl font-bold text-[var(--brand-green-900)]">
+                Payment Transactions &amp; Refunds ({paymentTxs.length})
+              </h2>
+              <input
+                aria-label="Default refund reason"
+                value={refundReason}
+                onChange={(e) => setRefundReason(e.target.value)}
+                placeholder="Refund reason"
+                className="min-h-10 rounded-[var(--radius-sm)] border border-[var(--border-warm)] bg-[var(--surface-canvas)] px-3 text-xs"
+              />
+            </div>
+
+            {paymentTxs.length === 0 ? (
+              <p className="mt-3 text-sm text-[var(--ink-secondary)]">
+                No Razorpay payment transactions recorded yet.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {paymentTxs.map((tx) => {
+                  const canRefund = tx.status === "PAID" || tx.status === "PARTIALLY_REFUNDED";
+                  return (
+                    <div
+                      key={tx.id}
+                      className="rounded-[var(--radius-sm)] border border-[var(--border-warm)] bg-[var(--surface-canvas)] p-4 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-bold">
+                            Order #{tx.order?.order_number ?? tx.order_id} &bull; {formatPaise(tx.amount_paise)} ({tx.currency})
+                          </p>
+                          <p className="text-xs text-[var(--ink-secondary)]">
+                            {tx.order?.customer_name ?? "Customer"}{" "}
+                            {tx.order?.customer_phone_masked ? `(${tx.order.customer_phone_masked})` : ""} &bull;{" "}
+                            Razorpay Order: <code>{tx.provider_order_id ?? "—"}</code> &bull; Payment:{" "}
+                            <code>{tx.provider_payment_id ?? "—"}</code>
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-full bg-[var(--surface-tint-green)] px-3 py-1 text-xs font-bold text-[var(--brand-green-900)]">
+                            {tx.status}
+                          </span>
+                          {canRefund && (
+                            <button
+                              type="button"
+                              disabled={refundBusyId === tx.id}
+                              onClick={async () => {
+                                setRefundBusyId(tx.id);
+                                const ok = await adminPost(
+                                  `/api/admin/payments/${tx.id}/refund`,
+                                  "POST",
+                                  {
+                                    reason: refundReason.trim() || "Admin refund",
+                                    idempotencyKey: `refund-${tx.id}-${Date.now()}`,
+                                  },
+                                  "Refund request submitted to Razorpay.",
+                                );
+                                setRefundBusyId(null);
+                                if (ok) await loadPayments();
+                              }}
+                              className="min-h-9 rounded-full border border-[var(--status-danger-fg)]/40 bg-[var(--status-danger-bg)] px-3 py-1 text-xs font-semibold text-[var(--status-danger-fg)]"
+                            >
+                              {refundBusyId === tx.id ? "Refunding..." : "Issue Full Refund"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {tx.refunds && tx.refunds.length > 0 && (
+                        <ul className="mt-2 space-y-1 border-t border-[var(--border-warm)] pt-2 text-xs text-[var(--ink-secondary)]">
+                          {tx.refunds.map((r) => (
+                            <li key={r.id}>
+                              Refund <code>{r.provider_refund_id ?? r.id}</code> &bull;{" "}
+                              {formatPaise(r.amount_paise)} &bull; <strong>{r.status}</strong>
+                              {r.reason ? ` — ${r.reason}` : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
         </div>
