@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { supabase } from "@/utils/supabase";
+import { useLocation } from "react-router-dom";
+import { getPortalSupabaseClient, type AuthPortal } from "@/utils/supabase";
 import { buildAuthRedirectUrl } from "@/utils/appUrl";
 import type { Role } from "@/modules/auth/permissions";
 
@@ -33,9 +34,17 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const portal: AuthPortal = pathname.startsWith("/admin")
+    ? "admin"
+    : pathname.startsWith("/staff")
+      ? "staff"
+      : "store";
+  const activeClient = getPortalSupabaseClient(portal);
+
   const [user, setUser] = useState<AuthUser | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [loading, setLoading] = useState(Boolean(supabase));
+  const [loading, setLoading] = useState(Boolean(activeClient));
   const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
 
   const loadRoleForToken = useCallback(async (token: string | null): Promise<boolean> => {
@@ -68,27 +77,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!supabase) {
+    if (!activeClient) {
       return;
     }
 
-    void supabase.auth.getSession().then(({ data }) => {
-      void loadRoleForToken(data.session?.access_token ?? null);
+    let cancelled = false;
+
+    void activeClient.auth.getSession().then(({ data }) => {
+      if (!cancelled) {
+        setPasswordRecoveryMode(false);
+        void loadRoleForToken(data.session?.access_token ?? null);
+      }
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: sub } = activeClient.auth.onAuthStateChange((event, session) => {
+      if (cancelled) return;
       if (event === "PASSWORD_RECOVERY") {
         setPasswordRecoveryMode(true);
       }
       void loadRoleForToken(session?.access_token ?? null);
     });
 
-    return () => sub.subscription.unsubscribe();
-  }, [loadRoleForToken]);
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+  }, [activeClient, loadRoleForToken]);
 
   async function signIn(email: string, password: string) {
-    if (!supabase) throw new Error("Supabase client is not configured in .env.");
-    const { data, error } = await supabase.auth.signInWithPassword({
+    if (!activeClient) throw new Error("Supabase client is not configured in .env.");
+    const { data, error } = await activeClient.auth.signInWithPassword({
       email: email.trim(),
       password,
     });
@@ -100,8 +118,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function sendMagicLink(email: string, redirectPath = "/admin") {
-    if (!supabase) throw new Error("Supabase client is not configured in .env.");
-    const { error } = await supabase.auth.signInWithOtp({
+    if (!activeClient) throw new Error("Supabase client is not configured in .env.");
+    const { error } = await activeClient.auth.signInWithOtp({
       email: email.trim(),
       options: { emailRedirectTo: buildAuthRedirectUrl(redirectPath) },
     });
@@ -109,16 +127,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function sendPasswordSetupEmail(email: string, redirectPath = "/staff") {
-    if (!supabase) throw new Error("Supabase client is not configured in .env.");
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    if (!activeClient) throw new Error("Supabase client is not configured in .env.");
+    const { error } = await activeClient.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: buildAuthRedirectUrl(redirectPath),
     });
     if (error) throw new Error(error.message);
   }
 
   async function updateOwnPassword(newPassword: string) {
-    if (!supabase) throw new Error("Supabase client is not configured in .env.");
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (!activeClient) throw new Error("Supabase client is not configured in .env.");
+    const { error } = await activeClient.auth.updateUser({ password: newPassword });
     if (error) throw new Error(error.message);
     setPasswordRecoveryMode(false);
   }
@@ -128,15 +146,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signUp(fullName: string, email: string, password: string) {
-    if (!supabase) throw new Error("Supabase client is not configured in .env.");
-    const { data, error } = await supabase.auth.signUp({
+    if (!activeClient) throw new Error("Supabase client is not configured in .env.");
+    const { data, error } = await activeClient.auth.signUp({
       email,
       password,
       options: { data: { full_name: fullName } },
     });
     if (error) throw new Error(error.message);
     if (data.user && data.session) {
-      await supabase.from("profiles").upsert({
+      await activeClient.from("profiles").upsert({
         id: data.user.id,
         email: email.toLowerCase(),
         full_name: fullName,
@@ -148,8 +166,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
-    if (supabase) {
-      await supabase.auth.signOut();
+    if (activeClient) {
+      await activeClient.auth.signOut();
     }
     setUser(null);
     setAccessToken(null);

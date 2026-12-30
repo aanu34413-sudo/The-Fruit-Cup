@@ -10,6 +10,26 @@ export const isSupabaseClientConfigured = Boolean(
     !supabaseKey.includes("your-supabase-publishable-key"),
 );
 
+export type AuthPortal = "store" | "admin" | "staff";
+
 export const supabase: SupabaseClient | null = isSupabaseClientConfigured
   ? createClient(supabaseUrl, supabaseKey)
   : null;
+
+const adminSupabase: SupabaseClient | null = isSupabaseClientConfigured
+  ? createClient(supabaseUrl, supabaseKey, {
+      auth: { storageKey: "tfc-admin-auth-token" },
+    })
+  : null;
+
+const staffSupabase: SupabaseClient | null = isSupabaseClientConfigured
+  ? createClient(supabaseUrl, supabaseKey, {
+      auth: { storageKey: "tfc-staff-auth-token" },
+    })
+  : null;
+
+export function getPortalSupabaseClient(portal: AuthPortal): SupabaseClient | null {
+  if (portal === "admin") return adminSupabase;
+  if (portal === "staff") return staffSupabase;
+  return supabase;
+}
