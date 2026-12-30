@@ -788,7 +788,14 @@ storeRouter.post("/checkout", async (req, res, next) => {
         createdOrder.delivery_fee_paise = quote.deliveryFeePaise;
         createdOrder.total_paise = quote.totalPaise;
       }
-    } else if (rpcErr && !rpcErr.message.includes("create_customer_order")) {
+    } else if (
+      rpcErr &&
+      !rpcErr.message.includes("create_customer_order") &&
+      !(
+        parsed.paymentMethod === "RAZORPAY_UPI" &&
+        rpcErr.message.includes("Razorpay UPI gateway activates in Phase 5")
+      )
+    ) {
       return res.status(400).json({ error: rpcErr.message });
     } else {
       if (!cfg.hasServiceRole) {
@@ -798,6 +805,9 @@ storeRouter.post("/checkout", async (req, res, next) => {
         });
       }
 
+      const hasCompletionCols = Boolean(
+        rpcErr?.message.includes("Razorpay UPI gateway activates in Phase 5"),
+      );
       const serviceClient = createServerSupabaseClient();
       const orderItems = quote.items.map((item) => ({
         variant_id: item.variantId,
@@ -807,31 +817,38 @@ storeRouter.post("/checkout", async (req, res, next) => {
         line_total_paise: item.lineTotalPaise,
       }));
 
+      const insertPayload: Record<string, unknown> = {
+        order_number: orderNumber,
+        customer_id: authUser?.id ?? null,
+        branch_id: parsed.branchId ?? null,
+        customer_name: parsed.customerName,
+        customer_phone: parsed.customerPhone,
+        customer_email: parsed.customerEmail || authUser?.email || null,
+        delivery_address:
+          parsed.fulfillmentType === "LOCAL_DELIVERY" ? parsed.deliveryAddress ?? null : null,
+        delivery_postal:
+          parsed.fulfillmentType === "LOCAL_DELIVERY" ? parsed.deliveryPostal ?? null : null,
+        fulfillment_type: parsed.fulfillmentType,
+        status: "PLACED",
+        payment_method: parsed.paymentMethod,
+        payment_status: "PENDING",
+        is_party_order: parsed.isPartyOrder,
+        requested_for: parsed.requestedFor ? new Date(parsed.requestedFor).toISOString() : null,
+        gift_note: parsed.giftNote || null,
+        subtotal_paise: quote.subtotalPaise,
+        tax_paise: quote.taxPaise,
+        delivery_fee_paise: quote.deliveryFeePaise,
+        total_paise: quote.totalPaise,
+      };
+      if (hasCompletionCols) {
+        insertPayload.discount_paise = quote.discountPaise;
+        insertPayload.coupon_code_snapshot = quote.couponCodeApplied;
+        insertPayload.receipt_access_token_hash = receiptTokenHash;
+      }
+
       const { data: insertedOrder, error: orderErr } = await serviceClient
         .from("orders")
-        .insert({
-          order_number: orderNumber,
-          customer_id: authUser?.id ?? null,
-          branch_id: parsed.branchId ?? null,
-          customer_name: parsed.customerName,
-          customer_phone: parsed.customerPhone,
-          customer_email: parsed.customerEmail || authUser?.email || null,
-          delivery_address:
-            parsed.fulfillmentType === "LOCAL_DELIVERY" ? parsed.deliveryAddress ?? null : null,
-          delivery_postal:
-            parsed.fulfillmentType === "LOCAL_DELIVERY" ? parsed.deliveryPostal ?? null : null,
-          fulfillment_type: parsed.fulfillmentType,
-          status: "PLACED",
-          payment_method: parsed.paymentMethod,
-          payment_status: "PENDING",
-          is_party_order: parsed.isPartyOrder,
-          requested_for: parsed.requestedFor ? new Date(parsed.requestedFor).toISOString() : null,
-          gift_note: parsed.giftNote || null,
-          subtotal_paise: quote.subtotalPaise,
-          tax_paise: quote.taxPaise,
-          delivery_fee_paise: quote.deliveryFeePaise,
-          total_paise: quote.totalPaise,
-        })
+        .insert(insertPayload)
         .select(
           "id, order_number, status, fulfillment_type, payment_method, payment_status, subtotal_paise, tax_paise, delivery_fee_paise, total_paise",
         )
@@ -864,7 +881,7 @@ storeRouter.post("/checkout", async (req, res, next) => {
       }
 
       createdOrder = insertedOrder as Record<string, unknown>;
-      outReceiptToken = null;
+      outReceiptToken = hasCompletionCols ? receiptToken : null;
     }
 
     if (parsed.paymentMethod === "RAZORPAY_UPI" && createdOrder) {
