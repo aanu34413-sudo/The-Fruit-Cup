@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CreditCard, ImagePlus, Lock, LogOut, Package, Settings, ShoppingCart, Users } from "lucide-react";
+import { CreditCard, ImagePlus, Lock, LogOut, MessageSquare, Package, Settings, ShoppingCart, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { getRoleDefaultPermissions, type Role } from "@/modules/auth/permissions";
 import { formatPaise } from "@/utils/currency";
@@ -100,6 +100,16 @@ interface AdminRazorpayStatus {
   enabledMethods: string[];
 }
 
+interface AdminReviewItem {
+  id: string;
+  author_display_name: string;
+  rating: number;
+  comment: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  created_at: string;
+  product?: { name: string; slug: string } | null;
+}
+
 function resolveMemberRoleKey(member: AdminStaffMember): string {
   const active = (member.user_roles ?? []).find((ur) => ur.is_active !== false && ur.roles?.key);
   return active?.roles?.key ?? "order_staff";
@@ -142,7 +152,9 @@ export function AdminPage() {
   const [magicLinkSent, setMagicLinkSent] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const [tab, setTab] = useState<"catalog" | "orders" | "payments" | "settings" | "staff">("catalog");
+  const [tab, setTab] = useState<"catalog" | "orders" | "payments" | "reviews" | "settings" | "staff">("catalog");
+  const [adminReviews, setAdminReviews] = useState<AdminReviewItem[]>([]);
+  const [reviewsSchemaReady, setReviewsSchemaReady] = useState(true);
   const [paymentTxs, setPaymentTxs] = useState<AdminPaymentTransaction[]>([]);
   const [paymentsSchemaReady, setPaymentsSchemaReady] = useState(true);
   const [razorpayStatus, setRazorpayStatus] = useState<AdminRazorpayStatus | null>(null);
@@ -255,14 +267,35 @@ export function AdminPage() {
     }
   }, [accessToken, user]);
 
+  const loadReviews = useCallback(async () => {
+    if (!accessToken || user?.role !== "ADMIN") return;
+    try {
+      const res = await fetch("/api/admin/reviews", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        reviewsSchemaReady?: boolean;
+        reviews?: AdminReviewItem[];
+      };
+      if (typeof data.reviewsSchemaReady === "boolean") {
+        setReviewsSchemaReady(data.reviewsSchemaReady);
+      }
+      setAdminReviews(data.reviews ?? []);
+    } catch {
+      // Non-blocking secondary tab load
+    }
+  }, [accessToken, user]);
+
   useEffect(() => {
     if (user?.role !== "ADMIN") return;
     const timer = window.setTimeout(() => {
       void loadDashboard();
       void loadPayments();
+      void loadReviews();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [user, loadDashboard, loadPayments]);
+  }, [user, loadDashboard, loadPayments, loadReviews]);
 
   async function adminPost(url: string, method: string, body: unknown, okMsg: string): Promise<boolean> {
     setError(null);
@@ -505,6 +538,7 @@ export function AdminPage() {
           { id: "catalog", label: "Catalog & Variants", icon: Package },
           { id: "orders", label: "Orders", icon: ShoppingCart },
           { id: "payments", label: "Payments & Refunds", icon: CreditCard },
+          { id: "reviews", label: "Reviews", icon: MessageSquare },
           { id: "settings", label: "Settings & Shops", icon: Settings },
           { id: "staff", label: "Staff", icon: Users },
         ].map((item) => {
@@ -1729,6 +1763,78 @@ export function AdminPage() {
                     </div>
                   );
                 })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "reviews" && (
+        <div className="space-y-4">
+          {!reviewsSchemaReady && (
+            <div className="rounded-[var(--radius-md)] border border-[var(--fruit-mango)]/40 bg-[var(--fruit-mango-bg)] px-4 py-3 text-sm text-[var(--status-warning-fg)]">
+              Apply <code>supabase/migrations/20261205_customer_completion.sql</code> in Supabase SQL Editor to enable customer review moderation.
+            </div>
+          )}
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-warm)] bg-[var(--surface-card)] p-6">
+            <h2 className="font-serif text-xl font-bold text-[var(--brand-green-900)]">
+              Customer Ratings &amp; Reviews ({adminReviews.length})
+            </h2>
+            {adminReviews.length === 0 ? (
+              <p className="mt-3 text-sm text-[var(--ink-secondary)]">
+                No customer reviews submitted yet.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {adminReviews.map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="flex flex-wrap items-start justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border-warm)] bg-[var(--surface-canvas)] p-4 text-sm"
+                  >
+                    <div className="space-y-1">
+                      <p className="font-bold">
+                        {rev.product?.name ?? "Product"} &bull; {"★".repeat(rev.rating)} ({rev.rating}/5)
+                      </p>
+                      <p className="text-xs text-[var(--ink-secondary)]">
+                        By {rev.author_display_name} &bull; {new Date(rev.created_at).toLocaleString()} &bull; Status:{" "}
+                        <strong>{rev.status}</strong>
+                      </p>
+                      <p className="text-sm text-[var(--ink-primary)]">{rev.comment}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const ok = await adminPost(
+                            `/api/admin/reviews/${rev.id}`,
+                            "PATCH",
+                            { status: "APPROVED" },
+                            "Review approved and published.",
+                          );
+                          if (ok) await loadReviews();
+                        }}
+                        className="min-h-9 rounded-full bg-[var(--brand-green-700)] px-3.5 text-xs font-semibold text-white"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const ok = await adminPost(
+                            `/api/admin/reviews/${rev.id}`,
+                            "PATCH",
+                            { status: "REJECTED" },
+                            "Review rejected.",
+                          );
+                          if (ok) await loadReviews();
+                        }}
+                        className="min-h-9 rounded-full border border-[var(--status-danger-fg)]/40 bg-[var(--status-danger-bg)] px-3.5 text-xs font-semibold text-[var(--status-danger-fg)]"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>

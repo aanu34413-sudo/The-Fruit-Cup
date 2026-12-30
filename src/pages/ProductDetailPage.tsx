@@ -507,21 +507,31 @@ export function ProductDetailPage() {
               Write a Verified Purchase Review
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="review-rating" className="text-xs font-semibold">
-                Rating:
-              </label>
-              <select
-                id="review-rating"
-                value={reviewRating}
-                onChange={(e) => setReviewRating(Number(e.target.value))}
-                className="min-h-10 rounded-[var(--radius-sm)] border border-[var(--border-warm)] bg-[var(--surface-card)] px-3 text-sm"
-              >
-                {[5, 4, 3, 2, 1].map((n) => (
-                  <option key={n} value={n}>
-                    {n} {n === 1 ? "Star" : "Stars"}
-                  </option>
+              <span className="text-xs font-semibold">Rating:</span>
+              <div className="flex items-center gap-1" role="group" aria-label="Star rating">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-label={`${n} ${n === 1 ? "Star" : "Stars"}`}
+                    aria-pressed={reviewRating === n}
+                    onClick={() => setReviewRating(n)}
+                    className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition ${
+                      n <= reviewRating
+                        ? "border-[var(--fruit-mango)] bg-[var(--fruit-mango-bg)] text-[var(--status-warning-fg)]"
+                        : "border-[var(--border-warm)] bg-[var(--surface-card)] text-[var(--ink-secondary)]"
+                    }`}
+                  >
+                    <Star
+                      className={`h-4 w-4 ${n <= reviewRating ? "fill-current" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </button>
                 ))}
-              </select>
+              </div>
+              <span className="text-xs font-semibold text-[var(--ink-secondary)]">
+                ({reviewRating}/5)
+              </span>
             </div>
             <textarea
               required

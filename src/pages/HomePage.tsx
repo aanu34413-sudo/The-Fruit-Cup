@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarHeart, Gift, Heart, Leaf, MapPin, Search, ShoppingBag, Sparkles, Utensils } from "lucide-react";
+import { CalendarHeart, Gift, Heart, Leaf, MapPin, Search, ShoppingBag, Sparkles, Star, Utensils } from "lucide-react";
 import { CONFIRMED_CATEGORIES, PHASE1_PLACEHOLDER_ITEMS } from "@/modules/catalog/placeholders";
 import { Reveal } from "@/components/Reveal";
 import { useCart } from "@/context/CartContext";
@@ -45,6 +45,8 @@ interface PublicProduct {
   ingredients_text: string | null;
   is_seasonal: boolean;
   is_party_eligible: boolean;
+  reviewCount?: number;
+  averageRating?: number | null;
   category: { id: string; slug: string; name: string };
   variants: PublicVariant[];
 }
@@ -548,6 +550,14 @@ export function HomePage() {
                       <Link to={`/products/${product.slug}`} className="mt-1 block">
                         <h3 className="text-lg font-bold hover:underline">{product.name}</h3>
                       </Link>
+                      {(product.reviewCount ?? 0) > 0 && product.averageRating != null && (
+                        <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--fruit-mango-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--status-warning-fg)]">
+                          <Star className="h-3 w-3 fill-current" aria-hidden="true" />
+                          <span>
+                            {product.averageRating.toFixed(1)} ({product.reviewCount})
+                          </span>
+                        </div>
+                      )}
                       {product.description && (
                         <p className="mt-1 line-clamp-2 text-sm text-[var(--ink-secondary)]">
                           {product.description}

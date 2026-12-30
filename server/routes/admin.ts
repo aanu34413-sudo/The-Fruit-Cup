@@ -1090,3 +1090,38 @@ adminRouter.post("/tax-rates", requirePermission("settings:write"), async (req: 
     return next(err);
   }
 });
+
+adminRouter.get("/reviews", requirePermission("catalog:write"), async (req: AuthenticatedRequest, res) => {
+  const supabase = getClient(req);
+  const { data, error } = await supabase
+    .from("product_reviews")
+    .select("id, product_id, order_id, author_display_name, rating, comment, status, created_at, product:products(name, slug)")
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    return res.json({ reviewsSchemaReady: false, reviews: [] });
+  }
+  return res.json({ reviewsSchemaReady: true, reviews: data ?? [] });
+});
+
+adminRouter.patch("/reviews/:reviewId", requirePermission("catalog:write"), async (req: AuthenticatedRequest, res) => {
+  const status = String(req.body?.status ?? "").toUpperCase();
+  if (status !== "APPROVED" && status !== "REJECTED" && status !== "PENDING") {
+    return res.status(400).json({ error: "Status must be APPROVED, REJECTED, or PENDING." });
+  }
+  const supabase = getClient(req);
+  const reviewId = String(req.params.reviewId);
+  const { data, error } = await supabase
+    .from("product_reviews")
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", reviewId)
+    .select("id, status")
+    .single();
+
+  if (error) return res.status(400).json({ error: error.message });
+  await writeAdminAuditLog(supabase, req.authUser?.id, "REVIEW_MODERATED", "review", reviewId, {
+    status,
+  });
+  return res.json({ review: data });
+});

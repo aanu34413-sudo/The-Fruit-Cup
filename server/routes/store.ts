@@ -437,7 +437,7 @@ storeRouter.get("/catalog", async (_req, res) => {
     const readClient = cfg.hasServiceRole ? createServerSupabaseClient() : publicClient;
     const invSelect = cfg.hasServiceRole ? ", inventory:inventory_items(stock_qty, is_available)" : "";
 
-    const [catRes, prodRes, brRes, metaRes, offers] = await Promise.all([
+    const [catRes, prodRes, brRes, metaRes, offers, revRes] = await Promise.all([
       readClient
         .from("categories")
         .select("id, slug, name, description, sort_order")
@@ -458,6 +458,7 @@ storeRouter.get("/catalog", async (_req, res) => {
         .order("is_default", { ascending: false }),
       fetchPublicSettingsAndAvailability(readClient),
       fetchActivePublicOffers(readClient),
+      readClient.from("product_reviews").select("product_id, rating").eq("status", "APPROVED"),
     ]);
 
     if (catRes.error || prodRes.error) {
@@ -472,10 +473,25 @@ storeRouter.get("/catalog", async (_req, res) => {
       });
     }
 
-    const sanitizedProducts = ((prodRes.data ?? []) as unknown as RawProductRow[]).map((p) => ({
-      ...p,
-      variants: sanitizeProductVariants(p.variants, metaRes.availabilityMap),
-    }));
+    const reviewAgg = new Map<string, { sum: number; count: number }>();
+    if (!revRes.error && Array.isArray(revRes.data)) {
+      for (const row of revRes.data as Array<{ product_id: string; rating: number }>) {
+        const cur = reviewAgg.get(row.product_id) ?? { sum: 0, count: 0 };
+        cur.sum += row.rating;
+        cur.count += 1;
+        reviewAgg.set(row.product_id, cur);
+      }
+    }
+
+    const sanitizedProducts = ((prodRes.data ?? []) as unknown as RawProductRow[]).map((p) => {
+      const agg = reviewAgg.get(p.id);
+      return {
+        ...p,
+        reviewCount: agg?.count ?? 0,
+        averageRating: agg && agg.count > 0 ? Number((agg.sum / agg.count).toFixed(1)) : null,
+        variants: sanitizeProductVariants(p.variants, metaRes.availabilityMap),
+      };
+    });
 
     return res.json({
       databaseConnected: true,
