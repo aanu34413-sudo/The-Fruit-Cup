@@ -182,6 +182,8 @@ export function AdminPage() {
   const [prodPartyEligible, setProdPartyEligible] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [imageUrlDrafts, setImageUrlDrafts] = useState<Record<string, string>>({});
+  const [prodNameDrafts, setProdNameDrafts] = useState<Record<string, string>>({});
+  const [prodDescDrafts, setProdDescDrafts] = useState<Record<string, string>>({});
   const [varProdId, setVarProdId] = useState("");
   const [varSku, setVarSku] = useState("");
   const [varLabel, setVarLabel] = useState("");
@@ -908,6 +910,44 @@ export function AdminPage() {
                     }`}
                   >
                     {p.is_party_eligible ? "Party-Size: ON" : "Party-Size: OFF"}
+                  </button>
+                </div>
+
+                <div className="mt-3 flex w-full flex-wrap items-center gap-2 border-t border-[var(--border-warm)] pt-3">
+                  <input
+                    aria-label={`Product name for ${p.name}`}
+                    placeholder="Product Name"
+                    value={prodNameDrafts[p.id] ?? p.name}
+                    onChange={(e) =>
+                      setProdNameDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))
+                    }
+                    className="min-h-9 w-48 rounded-[var(--radius-sm)] border border-[var(--border-warm)] bg-[var(--surface-canvas)] px-3 text-xs font-semibold"
+                  />
+                  <input
+                    aria-label={`Short description for ${p.name}`}
+                    placeholder="Short description (optional)"
+                    value={prodDescDrafts[p.id] ?? p.description ?? ""}
+                    onChange={(e) =>
+                      setProdDescDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))
+                    }
+                    className="min-h-9 min-w-[240px] flex-1 rounded-[var(--radius-sm)] border border-[var(--border-warm)] bg-[var(--surface-canvas)] px-3 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void adminPost(
+                        `/api/admin/products/${p.id}`,
+                        "PATCH",
+                        {
+                          name: (prodNameDrafts[p.id] ?? p.name).trim(),
+                          description: (prodDescDrafts[p.id] ?? p.description ?? "").trim() || null,
+                        },
+                        `Saved details for ${(prodNameDrafts[p.id] ?? p.name).trim()}.`,
+                      )
+                    }
+                    className="min-h-9 rounded-full bg-[var(--brand-green-700)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-green-800)]"
+                  >
+                    Save Details
                   </button>
                 </div>
               </div>
